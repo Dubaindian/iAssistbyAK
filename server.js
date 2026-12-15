@@ -483,6 +483,20 @@ app.post('/api/analyse', requireAuth, requireEditor, requireKey, async (req,res)
     res.status(err.status && err.status>=400 && err.status<600 ? err.status : 500).json(failure);
   }
 });
+// Keep unexpected Express/API failures in a consistent JSON shape instead of
+// Express' default HTML error page, which breaks clients expecting JSON.
+app.use((err, req, res, next) => {
+  console.error('Unhandled request error:', {
+    method: req.method,
+    path: req.path,
+    message: err?.message || 'Unknown server error'
+  });
+  if (res.headersSent) return next(err);
+  const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+  res.status(status).json({
+    error: status >= 500 ? 'The server could not complete this request. Please retry; if it continues, contact the app owner.' : (err.message || 'Request failed.')
+  });
+});
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 if (require.main === module) app.listen(PORT,()=>console.log(`iAssist by AK running on port ${PORT}; owner: ${OWNER_EMAIL}`));
 module.exports = app;
