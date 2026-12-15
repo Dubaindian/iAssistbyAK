@@ -276,7 +276,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- let recognition=null, listening=false, shouldListen=false, lastAnswer='', pendingSpeech='', flushTimer=null, lastSubmitted='', requestInFlight=false;
+ let recognition=null, listening=false, shouldListen=false, speechPaused=false, lastAnswer='', pendingSpeech='', flushTimer=null, lastSubmitted='', requestInFlight=false;
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  function setState(t){$('quickStatus').textContent=t}
  function stopListening(){shouldListen=false;listening=false;clearTimeout(flushTimer);try{recognition&&recognition.stop()}catch{};$('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';if($('quickStatus').textContent==='Listening for a question…')setState('Listening stopped')}
@@ -307,9 +307,9 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
   speechSynthesis.cancel();
   // Pause recognition during read-back to reduce the microphone hearing its own speaker output.
   const resumeAfterSpeech=shouldListen;
-  if(resumeAfterSpeech&&recognition){listening=false;try{recognition.stop()}catch{}}
+  if(resumeAfterSpeech&&recognition){speechPaused=true;listening=false;try{recognition.stop()}catch{}}
   const u=new SpeechSynthesisUtterance(t);u.rate=1.06;
-  u.onend=()=>{if(resumeAfterSpeech&&shouldListen&&recognition){try{recognition.start()}catch{}}};
+  u.onend=()=>{speechPaused=false;if(resumeAfterSpeech&&shouldListen&&recognition){try{recognition.start()}catch{}}};
   speechSynthesis.speak(u);
  }
  function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -337,7 +337,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
    if(pendingSpeech)$('quickQuestion').value=pendingSpeech+(interim?' '+interim:'');
   };
   recognition.onerror=e=>{setState('Microphone/speech error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed')stopListening()};
-  recognition.onend=()=>{listening=false;if(shouldListen){setTimeout(()=>{if(shouldListen){try{recognition.start()}catch{setState('Listening paused. Press Start listening to resume.');shouldListen=false;stopListening()}}},350)}else $('quickMicState').textContent='Microphone off'};
+  recognition.onend=()=>{listening=false;if(shouldListen&&!speechPaused){setTimeout(()=>{if(shouldListen&&!speechPaused){try{recognition.start()}catch{setState('Listening paused. Press Start listening to resume.');shouldListen=false;stopListening()}}},350)}else if(!shouldListen)$('quickMicState').textContent='Microphone off'};
   recognition.start();
  }
  $('quickStart').onclick=()=>{if(shouldListen)return;shouldListen=true;pendingSpeech='';lastSubmitted='';try{startRecognition()}catch(e){shouldListen=false;setState('Could not start microphone: '+e.message)}};
