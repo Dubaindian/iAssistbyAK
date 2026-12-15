@@ -32,9 +32,9 @@ const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'ashishkochhar@hotmail.com').tri
 const OWNER_NAME = process.env.OWNER_NAME || 'Ashish Kochhar';
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const PORT = Number(process.env.PORT || 3000);
-const API_KEY = process.env.OPENAI_API_KEY;
-const ANALYSIS_MODEL = process.env.OPENAI_ANALYSIS_MODEL || 'gpt-6.3-astra';
-const QUICK_ANSWER_MODEL = process.env.OPENAI_QUICK_MODEL || 'gpt-6.3-astra';
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const ANALYSIS_MODEL = process.env.GEMINI_ANALYSIS_MODEL || 'gemini-2.5-flash';
+const QUICK_ANSWER_MODEL = process.env.GEMINI_QUICK_MODEL || 'gemini-2.5-flash';
 const quickAnswerHits = new Map();
 const ROLES = ['viewer', 'editor', 'enhanced_editor', 'full_access'];
 const ROLE_LABELS = { viewer: 'Viewer', editor: 'Editor', enhanced_editor: 'Enhanced Editor', full_access: 'Full Access' };
@@ -158,14 +158,14 @@ app.get('/api/health', async (req, res) => {
     await get('SELECT 1 AS ready');
     return res.json({
       ok: true, server: 'online', database: 'connected',
-      aiConfigured: Boolean(API_KEY), emailConfigured: Boolean(mailer),
+      aiConfigured: Boolean(GEMINI_API_KEY), emailConfigured: Boolean(mailer),
       appName: 'iAssist by AK'
     });
   } catch (error) {
     console.error('Health check:', error.message);
     return res.status(200).json({
       ok: true, server: 'online', database: 'unavailable',
-      aiConfigured: Boolean(API_KEY), emailConfigured: Boolean(mailer),
+      aiConfigured: Boolean(GEMINI_API_KEY), emailConfigured: Boolean(mailer),
       appName: 'iAssist by AK'
     });
   }
@@ -214,28 +214,41 @@ const requireQuickPortal = asyncRoute(async (req, res, next) => {
   next();
 });
 function requireKey(req, res, next) {
-  if (!API_KEY) return res.status(503).json({
-    error: 'AI service is not configured. The application server is online, but the owner must add OPENAI_API_KEY to the Vercel Production environment and redeploy.',
-    code: 'missing_api_key'
+  if (!GEMINI_API_KEY) return res.status(503).json({
+    error: 'Gemini AI is not configured. Add GEMINI_API_KEY to the Vercel environment and redeploy.',
+    code: 'missing_gemini_api_key'
   });
   next();
 }
 
-function openAIError(data, fallback) {
-  const err = data && data.error ? data.error : {};
-  const code = err.code || err.type || null;
-  if (code === 'credit_balance_exhausted' || code === 'organization_spend_limit_exceeded' ||
-      code === 'project_spend_limit_exceeded' || code === 'api_key_spend_limit_exceeded' ||
-      code === 'organization_usage_limit_exceeded' || code === 'insufficient_quota') {
-    return {
-      code,
-      error: 'The AI provider rejected this request because its API credits or spending/usage limit is exhausted. The app server is online. The owner must review API billing or limits; retrying will not restore access.'
-    };
+async function geminiGenerate({ model, contents, config = {} }) {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+    body: JSON.stringify({ contents, generationConfig: { temperature: 0.2, ...config } })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data.error?.message || 'Gemini request failed.';
+    const error = new Error(message);
+    error.status = response.status;
+    error.code = data.error?.status || data.error?.code || 'gemini_error';
+    throw error;
   }
-  if (code === 'invalid_api_key' || /incorrect api key|invalid api key/i.test(err.message || '')) {
-    return { code: code || 'invalid_api_key', error: 'The configured OpenAI API key is invalid or revoked. Update OPENAI_API_KEY in Vercel Production and redeploy.' };
+  const candidate = data.candidates?.[0];
+  const text = (candidate?.content?.parts || []).map(part => part.text || '').join('').trim();
+  if (!text) throw new Error(candidate?.finishReason === 'SAFETY' ? 'Gemini could not process this content because of its safety filters.' : 'Gemini returned an empty response.');
+  return { text, candidate, usage: data.usageMetadata || {} };
+}
+
+function geminiError(error, fallback) {
+  if (error.status === 401 || error.status === 403 || /api key not valid|invalid api key/i.test(error.message || '')) {
+    return { code: 'invalid_gemini_api_key', error: 'The configured Gemini API key was rejected. Check GEMINI_API_KEY in Vercel.' };
   }
-  return { code, error: err.message || fallback };
+  if (error.status === 429 || /quota|rate limit/i.test(error.message || '')) {
+    return { code: 'gemini_quota_or_rate_limit', error: 'Gemini rate limit or quota reached. Please wait and retry, or review the Google AI Studio project quota and billing settings.' };
+  }
+  return { code: error.code || 'gemini_error', error: error.message || fallback };
 }
 
 
@@ -403,39 +416,42 @@ app.post('/api/quick-answer', requireAuth, requireQuickPortal, requireKey, async
     recent.push(now); quickAnswerHits.set(key,recent);
     const question=String(req.body.question||'').trim();
     if(question.length<3 || question.length>1200) return res.status(400).json({error:'Question must be between 3 and 1,200 characters.'});
-    const response=await fetch('https://api.openai.com/v1/responses',{
-      method:'POST', headers:{Authorization:`Bearer ${API_KEY}`,'Content-Type':'application/json'},
-      body:JSON.stringify({model:QUICK_ANSWER_MODEL,tools:[{type:'web_search'}],tool_choice:'auto',max_tool_calls:3,
-        instructions:'You are AK Quick Answer, a fast research assistant. Answer the spoken question accurately using live web search whenever factual, current, or externally verifiable information would benefit from it. Prioritise primary and authoritative sources. Start with a direct, concise answer suitable to say aloud in 1–3 sentences. Clearly flag uncertainty, conflicting sources, or information that may have changed. Do not invent facts. For medical, legal, or financial matters, give general information and say when an expert is needed. The user wants a nutshell answer, not a long report.',
-        input:question})
+    const result=await geminiGenerate({
+      model: QUICK_ANSWER_MODEL,
+      contents: [{ role: 'user', parts: [{ text: 'You are AK Quick Answer, a fast research assistant. Research the question accurately. Use Google Search grounding for current, factual, or externally verifiable information. Prioritise authoritative sources. Start with a direct, concise answer suitable to say aloud in 1–3 sentences. Flag uncertainty and never invent facts. For medical, legal, or financial matters, give general information and indicate when an expert is needed.\n\nQuestion: ' + question }] }],
+      config: { tools: [{ google_search: {} }], maxOutputTokens: 700 }
     });
-    const data=await response.json();
-    if(!response.ok) {
-      const failure = openAIError(data, 'Quick research failed.');
-      return res.status(response.status).json(failure);
-    }
-    const messages=(data.output||[]).filter(x=>x.type==='message');
-    const answer=messages.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text||'').join('\n').trim() || data.output_text || '';
-    const citations=[];
-    for(const item of messages) for(const part of (item.content||[])) for(const a of (part.annotations||[])) {
-      if(a.type==='url_citation' && a.url && !citations.some(c=>c.url===a.url)) citations.push({title:a.title||a.url,url:a.url});
-    }
-    if(!answer) return res.status(502).json({error:'The research service returned an empty answer.'});
-    res.json({answer,citations,model:QUICK_ANSWER_MODEL});
-  } catch(err) { res.status(500).json({error:err.message||'Quick answer failed.'}); }
+    const grounding = result.candidate?.groundingMetadata?.groundingChunks || [];
+    const citations = grounding.map(x => x.web).filter(x => x?.uri).map(x => ({ title: x.title || x.uri, url: x.uri })).filter((x,i,arr)=>arr.findIndex(y=>y.url===x.url)===i);
+    res.json({ answer: result.text, citations, model: QUICK_ANSWER_MODEL });
+  } catch(err) {
+    const failure=geminiError(err,'Quick answer failed.');
+    res.status(err.status && err.status>=400 && err.status<600 ? err.status : 500).json(failure);
+  }
 });
 
 app.post('/api/transcribe', requireAuth, requireEditor, requireKey, upload.single('audio'), async (req,res)=>{
   try {
     if(!req.file)return res.status(400).json({error:'Choose an audio file first.'});
-    const form=new FormData();form.append('file',new Blob([req.file.buffer],{type:req.file.mimetype||'application/octet-stream'}),req.file.originalname||'meeting-audio.webm');
-    form.append('model','gpt-transcribe');form.append('response_format','json');
-    const hints=(req.body.languages||'').split(',').map(x=>x.trim()).filter(Boolean);if(hints.length)form.append('languages',JSON.stringify(hints));
-    if(req.body.context)form.append('prompt',String(req.body.context).slice(0,3000));
-    const response=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:`Bearer ${API_KEY}`},body:form});
-    const data=await response.json();if(!response.ok)return res.status(response.status).json(openAIError(data,'Transcription failed.'));
-    res.json({text:data.text||'',languages:data.languages||[]});
-  }catch(err){res.status(500).json({error:err.message||'Transcription failed.'})}
+    if(req.file.size > 20 * 1024 * 1024) return res.status(413).json({error:'Audio is larger than Gemini inline-audio limit. Please split the recording into smaller files.'});
+    const hints=(req.body.languages||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const context=String(req.body.context||'').slice(0,3000);
+    const prompt='Transcribe this meeting audio accurately and verbatim. Preserve speaker changes when clear, punctuation, names, numbers, and the language spoken. Do not summarise or translate. '+
+      (hints.length ? 'Likely languages: '+hints.join(', ')+'. ' : 'Detect the spoken language automatically. ')+
+      (context ? 'Context and terminology: '+context : '');
+    const result=await geminiGenerate({
+      model: process.env.GEMINI_TRANSCRIPTION_MODEL || 'gemini-2.5-flash',
+      contents: [{ role:'user', parts:[
+        { text: prompt },
+        { inlineData: { mimeType: req.file.mimetype || 'audio/webm', data: req.file.buffer.toString('base64') } }
+      ]}],
+      config: { temperature: 0, maxOutputTokens: 12000 }
+    });
+    res.json({ text: result.text, languages: hints.map(code=>({code})) });
+  } catch(err) {
+    const failure=geminiError(err,'Transcription failed.');
+    res.status(err.status && err.status>=400 && err.status<600 ? err.status : 500).json(failure);
+  }
 });
 app.post('/api/analyse', requireAuth, requireEditor, requireKey, async (req,res)=>{
   try {
@@ -443,10 +459,17 @@ app.post('/api/analyse', requireAuth, requireEditor, requireKey, async (req,res)
     if(!transcript||transcript.trim().length<10)return res.status(400).json({error:'Add a longer transcript before analysis.'});
     const system=`You are a careful professional meeting secretary. Analyse only the supplied transcript. Never invent decisions, names, owners, dates, amounts, deadlines or commitments. Distinguish explicit facts from suggestions and inferences. If a value is absent, use "Not specified" or null. A statement such as "we should" is not automatically an approved decision. Return ONLY valid JSON matching this schema: {"executive_summary":"string","topics":[{"topic":"string","summary":"string","importance":"high|medium|low"}],"key_points":["string"],"decisions":[{"decision":"string","status":"confirmed|proposed|unclear","evidence":"string"}],"actions":[{"task":"string","owner":"string or Not specified","deadline":"string or Not specified","status":"open","evidence":"string"}],"milestones":[{"milestone":"string","date":"string or Not specified","owner":"string or Not specified","dependency":"string"}],"risks":["string"],"open_questions":["string"],"suggested_questions":["string"],"agreements_to_confirm":["string"],"language_notes":"string"}. Preserve dates as spoken; never turn vague dates into exact dates.`;
     const user=`Meeting: ${title||'Untitled'}\nDate: ${meetingDate||'Not specified'}\nParticipants: ${participants||'Not specified'}\nLanguages: ${language||'Auto-detect'}\nContext: ${context||'None'}\nTRANSCRIPT:\n${transcript}`;
-    const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:`Bearer ${API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({model:ANALYSIS_MODEL,response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:user}]})});
-    const data=await response.json();if(!response.ok)return res.status(response.status).json(openAIError(data,'Analysis failed.'));
-    const content=data.choices?.[0]?.message?.content;if(!content)return res.status(502).json({error:'The AI returned an empty analysis.'});res.json(JSON.parse(content));
-  }catch(err){res.status(500).json({error:err.message||'Analysis failed.'})}
+    const result=await geminiGenerate({
+      model: ANALYSIS_MODEL,
+      contents:[{role:'user',parts:[{text:system+'\n\n'+user}]}],
+      config:{responseMimeType:'application/json',temperature:0.1,maxOutputTokens:10000}
+    });
+    res.json(JSON.parse(result.text));
+  }catch(err){
+    if(err instanceof SyntaxError) return res.status(502).json({error:'Gemini returned invalid structured analysis. Please retry.'});
+    const failure=geminiError(err,'Analysis failed.');
+    res.status(err.status && err.status>=400 && err.status<600 ? err.status : 500).json(failure);
+  }
 });
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 if (require.main === module) app.listen(PORT,()=>console.log(`iAssist by AK running on port ${PORT}; owner: ${OWNER_EMAIL}`));
