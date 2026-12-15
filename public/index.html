@@ -115,7 +115,7 @@ body:has(#authGate:not(.hidden))::after{background:radial-gradient(ellipse at 76
 <section id="page-capture" class="card page hidden">
  <div class="row between"><div><h2 style="margin:0">Capture & transcript</h2><p class="muted small">Live microphone capture or upload an existing recording.</p></div><span class="pill">02 / Capture</span></div>
  <div class="card" style="background:#f8f9fd;text-align:center;margin:12px 0">
-  <button id="record" class="record" aria-label="Start recording">●</button><h3 id="recordLabel">Ready to listen</h3><b id="timer">00:00:00</b><p class="small muted" id="recordInfo">Live capture records in short segments and transcribes them incrementally.</p>
+  <button id="record" class="record" aria-label="Start recording">●</button><h3 id="recordLabel">Ready to listen</h3><b id="timer">00:00:00</b><p class="small muted" id="recordInfo">Live speech recognition keeps listening and adds speech to the transcript as it is recognised.</p>
   <div class="row" style="justify-content:center"><button id="pause" disabled>Pause</button><button id="stop" class="danger" disabled>Stop</button></div>
  </div>
  <div class="card" style="background:#f8f9fd;margin:12px 0">
@@ -192,7 +192,14 @@ function notify(msg){$('recordInfo').textContent=msg}
 function page(name){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+name).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name))}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>page(b.dataset.goto));
-async function api(path,body,method='POST'){const r=await fetch(path,{method,body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'}});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function api(path,body,method='POST'){
+ const isForm=body instanceof FormData;
+ const r=await fetch(path,{method,body:isForm?body:(method==='GET'?undefined:JSON.stringify(body)),headers:isForm?{}:(method==='GET'?{}:{'Content-Type':'application/json'})});
+ const raw=await r.text();let d={};
+ try{d=raw?JSON.parse(raw):{}}catch{throw Error('Server returned a non-JSON response (HTTP '+r.status+'). '+raw.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim().slice(0,180))}
+ if(!r.ok)throw Error(d.error||d.message||'Request failed (HTTP '+r.status+').');
+ return d;
+}
 async function health(){try{const d=await api('/api/health',null,'GET');if(d.server!=='online')throw Error('Backend unavailable');if(d.database!=='connected'){$('apiStatus').textContent='Server online · database unavailable';$('apiStatus').style.background='#fff0d9'}else if(!d.aiConfigured){$('apiStatus').textContent='Server online · AI not configured';$('apiStatus').style.background='#fff0d9'}else{$('apiStatus').textContent='Server online · AI configured';$('apiStatus').style.background='#dff5eb'}}catch(e){$('apiStatus').textContent='Server unavailable';$('apiStatus').style.background='#fde8e8'}}
 health();
 function tick(){seconds++;$('timer').textContent=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')}
