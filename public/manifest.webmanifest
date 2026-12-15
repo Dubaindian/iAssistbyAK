@@ -9,13 +9,7 @@
   "theme_color": "#172554",
   "icons": [
     {
-      "src": "/iassist-app-icon.png",
-      "sizes": "1024x1024",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/iassist-logo.svg",
+      "src": "/iassist-logo.svg?v=20261215",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

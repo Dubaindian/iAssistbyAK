@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/svg+xml" href="/iassist-logo.svg"><link rel="apple-touch-icon" href="/iassist-app-icon.png">
+<link rel="icon" type="image/svg+xml" href="/iassist-logo.svg?v=20261215"><link rel="apple-touch-icon" href="/iassist-logo.svg?v=20261215">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#172554"><link rel="manifest" href="/manifest.webmanifest">
 <title>iAssist by AK — AI Meeting Assistant</title>
@@ -30,7 +30,7 @@ footer{padding:22px 0;color:var(--muted);font-size:11px}
 /* iAssist cinematic authentication experience — responsive across phones, tablets and desktops */
 body:has(#authGate:not(.hidden)){background:#020817;color:#eef7ff;min-height:100vh;overflow-x:hidden}
 body:has(#authGate:not(.hidden))>header{display:none}
-body:has(#authGate:not(.hidden))::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(2,8,23,.48),rgba(2,8,23,.72)),url("/iassist-login-hero.png") center 38%/cover no-repeat,linear-gradient(135deg,#020817,#06142e 55%,#020817)}
+body:has(#authGate:not(.hidden))::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(2,8,23,.12),rgba(2,8,23,.32)),url("/iassist-login-hero.png?v=20261215") center 38%/cover no-repeat,linear-gradient(135deg,#020817,#06142e 55%,#020817)}
 body:has(#authGate:not(.hidden))::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 76% 52%,transparent 0 22%,#02081766 72%),linear-gradient(0deg,#020817 0%,transparent 28%,#02081722 100%)}
 .auth-shell{width:min(100%,1200px);max-width:1200px;min-height:100vh;margin:0 auto;padding:clamp(18px,4vw,54px);display:grid;place-items:center}
 .auth-card{width:min(100%,540px);position:relative;overflow:hidden;background:linear-gradient(145deg,#071a37eF,#06112bee 65%,#071d3beF);border:1px solid #278dff99;border-radius:28px;padding:clamp(22px,4vw,42px);box-shadow:0 0 0 1px #44b8ff22,0 0 45px #087dff40,inset 0 1px #ffffff20;color:#f1f7ff;backdrop-filter:blur(22px)}
@@ -50,20 +50,39 @@ body:has(#authGate:not(.hidden))::after{content:"";position:fixed;inset:0;z-inde
 @media(min-width:900px){.auth-shell{grid-template-columns:minmax(0,1fr) minmax(390px,520px);gap:clamp(24px,5vw,72px)}.auth-shell:before{content:"iAssist by AK";display:block;justify-self:center;align-self:center;font-size:clamp(38px,5.5vw,76px);font-weight:850;letter-spacing:-.06em;color:#e8f6ff;text-shadow:0 0 14px #1caaff,0 0 45px #087cff,0 0 90px #087cff55}.auth-shell:after{content:"Your AI Meeting & Knowledge Assistant";position:absolute;left:6%;top:calc(50% + 58px);width:44%;text-align:center;color:#c3dcfa;font-size:clamp(14px,1.5vw,20px);letter-spacing:.06em}}
 @media(max-width:600px){.auth-shell{padding:14px;min-height:100svh}.auth-card{border-radius:22px;padding:22px 18px}.auth-brand{font-size:26px}.auth-logo{width:62px;height:62px}.auth-switch button{font-size:14px;padding:9px 7px}}
 @media(prefers-reduced-motion:no-preference){.auth-card{animation:auth-arrive .8s cubic-bezier(.2,.8,.2,1) both}@keyframes auth-arrive{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}}
+/* Keep the live controls aligned with the login panel in the supplied artwork. */
+body:has(#authGate:not(.hidden))::before{background:linear-gradient(90deg,rgba(2,8,23,.12),rgba(2,8,23,.32)),url("/iassist-login-hero.png?v=20261215") center 38%/cover no-repeat,linear-gradient(135deg,#020817,#06142e 55%,#020817)}
+body:has(#authGate:not(.hidden))::after{background:radial-gradient(ellipse at 76% 52%,transparent 0 32%,#02081722 78%),linear-gradient(0deg,#02081733 0%,transparent 25%,#0208170a 100%)}
+.auth-shell{display:flex;justify-content:center;align-items:flex-start;padding:clamp(270px,45.5vh,394px) 18px 24px}
+.auth-card{width:min(100%,clamp(360px,32vw,500px));padding:12px clamp(18px,2.5vw,30px);border-radius:24px;background:#06142c}
+.auth-brand{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.auth-card>.muted.small,.auth-card>.notice{display:none}
+.auth-card label{margin:4px 0 2px}
+.auth-card #loginForm label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.auth-card #loginForm input{padding:9px 12px;margin-bottom:8px}
+.auth-switch{gap:8px;margin:6px 0 2px}
+.auth-switch #showLogin.primary{display:none}
+.auth-card .auth-switch button,.auth-card form button,.auth-card>.quiet{min-height:38px}
+.auth-card form button{margin-top:8px!important}
+.auth-card>.quiet{margin-top:4px;padding:7px 10px}
+.auth-card>#installApp{display:none!important}
+.copyright{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(min-width:900px){.auth-shell{grid-template-columns:none;gap:0}.auth-shell:before,.auth-shell:after{display:none}}
+@media(max-width:600px){.auth-shell{padding:32vh 14px 24px;min-height:100svh}.auth-card{width:min(100%,420px);padding:12px 18px}.auth-switch{margin:6px 0 2px}.auth-card input{padding:9px 12px}.auth-card label{margin:4px 0 2px}}
 
 </style>
 </head>
 <body>
-<header><div class="brand-lockup"><img src="/iassist-logo.svg" alt="" class="brand-logo"><div><h1>iAssist by AK</h1><small>Owned by Ashish Kochhar · Listen · Understand · Decide · Follow through</small></div></div><div class="row"><span id="apiStatus" class="pill">Checking AI connection…</span><button id="headerLogout" class="hidden">Sign out</button></div></header>
+<header><div class="brand-lockup"><img src="/iassist-logo.svg?v=20261215" alt="" class="brand-logo"><div><h1>iAssist by AK</h1><small>Owned by Ashish Kochhar · Listen · Understand · Decide · Follow through</small></div></div><div class="row"><span id="apiStatus" class="pill">Checking AI connection…</span><button id="headerLogout" class="hidden">Sign out</button></div></header>
 <div id="authGate" class="auth-shell">
  <div class="auth-card">
-  <div class="auth-brand"><img src="/iassist-logo.svg" alt="" class="auth-logo"><span>iAssist by AK</span></div>
+  <div class="auth-brand"><img src="/iassist-logo.svg?v=20261215" alt="" class="auth-logo"><span>iAssist by AK</span></div>
   <p class="muted small">A private AI meeting workspace owned by Ashish Kochhar.</p>
   <div class="notice">New accounts require owner approval before access is granted.</div>
-  <div class="auth-switch"><button id="showLogin" class="primary">Sign in</button><button id="showSignup">Create account</button></div>
-  <form id="loginForm"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required><button class="primary" style="width:100%;margin-top:16px">Sign in securely</button></form>
+  <form id="loginForm"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Email address" required><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" required><button class="primary" style="width:100%;margin-top:16px">Sign in securely</button></form>
   <form id="codeLoginForm" class="hidden"><label for="temporaryCode">Temporary secret code</label><input id="temporaryCode" autocomplete="one-time-code" required minlength="8" maxlength="24" placeholder="Enter code provided by Ashish"><p class="small muted">Single-use code. Access expires automatically at the time set by the owner.</p><button class="primary" style="width:100%;margin-top:16px">Use temporary access</button></form>
-  <button id="showCodeLogin" class="quiet" type="button">Have a temporary access code?</button>
+  <div class="auth-switch"><button id="showLogin" class="primary">Sign in</button><button id="showSignup">Create account</button></div>
+  <button id="showCodeLogin" class="quiet" type="button">Temporary access code →</button>
   <button id="installApp" class="quiet hidden" type="button">Install iAssist on this device</button>
   <p class="small muted" style="text-align:center">On iPhone/iPad: open this page in Safari, tap Share, then Add to Home Screen.</p>
   <form id="signupForm" class="hidden"><label for="signupName">Full name</label><input id="signupName" required minlength="2"><label for="signupEmail">Email address</label><input id="signupEmail" type="email" required autocomplete="email"><label for="signupPassword">Create password (12+ characters)</label><input id="signupPassword" type="password" required minlength="12" autocomplete="new-password"><label for="signupConfirm">Confirm password</label><input id="signupConfirm" type="password" required minlength="12" autocomplete="new-password"><button class="primary" style="width:100%;margin-top:16px">Request access</button></form>
