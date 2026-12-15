@@ -245,7 +245,17 @@ $('installApp').onclick=async()=>{if(!installPrompt)return;await installPrompt.p
 window.addEventListener('appinstalled',()=>{$('installApp').classList.add('hidden')});
 const roles=[['viewer','Viewer'],['editor','Editor'],['enhanced_editor','Enhanced Editor'],['full_access','Full Access']];
 function msg(t,isError=true){$('authMessage').textContent=t;$('authMessage').style.color=isError?'#a42a37':'#16845b'}
-async function call(url,body){const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function readApiResponse(response){
+ const raw=await response.text();
+ let data;
+ try{data=raw?JSON.parse(raw):{}}catch{
+  const detail=raw.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim().slice(0,240);
+  throw Error(detail||('Server returned an unreadable response (HTTP '+response.status+').'));
+ }
+ if(!response.ok)throw Error(data.error||data.message||('Request failed (HTTP '+response.status+').'));
+ return data;
+}
+async function call(url,body){const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return readApiResponse(r)}
 function authView(mode){$('loginForm').classList.toggle('hidden',mode!=='login');$('signupForm').classList.toggle('hidden',mode!=='signup');$('codeLoginForm').classList.toggle('hidden',mode!=='code');$('showLogin').classList.toggle('primary',mode==='login');$('showSignup').classList.toggle('primary',mode==='signup');$('showCodeLogin').classList.toggle('hidden',mode==='code');msg('')}
 $('showLogin').onclick=()=>authView('login');$('showSignup').onclick=()=>authView('signup');$('showCodeLogin').onclick=()=>authView('code');
 $('codeLoginForm').onsubmit=async e=>{e.preventDefault();try{const d=await call('/api/auth/login-code',{code:$('temporaryCode').value});await enter(d.user,false,false)}catch(err){msg(err.message)}};
@@ -295,7 +305,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
   lastSubmitted=normalized;requestInFlight=true;$('quickQuestion').value=question;$('quickAsk').disabled=true;$('quickResearchState').textContent='Researching…';setState('Researching the question…');$('quickAnswer').textContent='Searching current sources and preparing a concise reply…';$('quickSources').innerHTML='';
   try{
    const r=await fetch('/api/quick-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
-   const d=await r.json();if(!r.ok)throw Error(d.error||'Research failed');
+   const d=await readApiResponse(r);
    lastAnswer=d.answer;$('quickAnswer').textContent=d.answer;$('quickRepeat').disabled=false;$('quickResearchState').textContent='Answer ready';setState('Answer ready — check the wording before replying');
    $('quickSources').innerHTML=d.citations?.length?'<p><b>Sources</b></p>'+d.citations.map(c=>'<p><a href="'+safeUrl(c.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(c.title)+'</a></p>').join(''):'<p>No source links were returned. Verify important facts independently.</p>';
    if($('quickSpeak').checked)speak(d.answer);
