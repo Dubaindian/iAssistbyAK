@@ -193,11 +193,41 @@ const requireQuickPortal = asyncRoute(async (req, res, next) => {
   next();
 });
 function requireKey(req, res, next) {
-  if (!API_KEY) return res.status(503).json({ error: 'Server is missing OPENAI_API_KEY. Configure it in .env and restart.' });
+  if (!API_KEY) return res.status(503).json({
+    error: 'AI service is not configured. The application server is online, but the owner must add OPENAI_API_KEY to the Vercel Production environment and redeploy.',
+    code: 'missing_api_key'
+  });
   next();
 }
 
-app.get('/api/health', (req, res) => res.json({ ok: true, aiConfigured: Boolean(API_KEY), emailConfigured: Boolean(mailer), appName: 'iAssist by AK' }));
+function openAIError(data, fallback) {
+  const err = data && data.error ? data.error : {};
+  const code = err.code || err.type || null;
+  if (code === 'credit_balance_exhausted' || code === 'organization_spend_limit_exceeded' ||
+      code === 'project_spend_limit_exceeded' || code === 'api_key_spend_limit_exceeded' ||
+      code === 'organization_usage_limit_exceeded' || code === 'insufficient_quota') {
+    return {
+      code,
+      error: 'The AI provider rejected this request because its API credits or spending/usage limit is exhausted. The app server is online. The owner must review API billing or limits; retrying will not restore access.'
+    };
+  }
+  if (code === 'invalid_api_key' || /incorrect api key|invalid api key/i.test(err.message || '')) {
+    return { code: code || 'invalid_api_key', error: 'The configured OpenAI API key is invalid or revoked. Update OPENAI_API_KEY in Vercel Production and redeploy.' };
+  }
+  return { code, error: err.message || fallback };
+}
+
+app.get('/api/health', asyncRoute(async (req, res) => {
+  await get('SELECT 1 AS ready');
+  res.json({
+    ok: true,
+    server: 'online',
+    database: 'connected',
+    aiConfigured: Boolean(API_KEY),
+    emailConfigured: Boolean(mailer),
+    appName: 'iAssist by AK'
+  });
+}));
 app.get('/api/auth/me', asyncRoute(async (req, res) => {
   if (req.session.tempUser) {
     if (req.session.tempUser.expiresAt <= Date.now()) { req.session.destroy(()=>{}); return res.json({ authenticated: false }); }
@@ -369,7 +399,10 @@ app.post('/api/quick-answer', requireAuth, requireQuickPortal, requireKey, async
         input:question})
     });
     const data=await response.json();
-    if(!response.ok) return res.status(response.status).json({error:data.error?.message||'Quick research failed.'});
+    if(!response.ok) {
+      const failure = openAIError(data, 'Quick research failed.');
+      return res.status(response.status).json(failure);
+    }
     const messages=(data.output||[]).filter(x=>x.type==='message');
     const answer=messages.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text||'').join('\n').trim() || data.output_text || '';
     const citations=[];
@@ -389,7 +422,7 @@ app.post('/api/transcribe', requireAuth, requireEditor, requireKey, upload.singl
     const hints=(req.body.languages||'').split(',').map(x=>x.trim()).filter(Boolean);if(hints.length)form.append('languages',JSON.stringify(hints));
     if(req.body.context)form.append('prompt',String(req.body.context).slice(0,3000));
     const response=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:`Bearer ${API_KEY}`},body:form});
-    const data=await response.json();if(!response.ok)return res.status(response.status).json({error:data.error?.message||'Transcription failed.'});
+    const data=await response.json();if(!response.ok)return res.status(response.status).json(openAIError(data,'Transcription failed.'));
     res.json({text:data.text||'',languages:data.languages||[]});
   }catch(err){res.status(500).json({error:err.message||'Transcription failed.'})}
 });
@@ -400,7 +433,7 @@ app.post('/api/analyse', requireAuth, requireEditor, requireKey, async (req,res)
     const system=`You are a careful professional meeting secretary. Analyse only the supplied transcript. Never invent decisions, names, owners, dates, amounts, deadlines or commitments. Distinguish explicit facts from suggestions and inferences. If a value is absent, use "Not specified" or null. A statement such as "we should" is not automatically an approved decision. Return ONLY valid JSON matching this schema: {"executive_summary":"string","topics":[{"topic":"string","summary":"string","importance":"high|medium|low"}],"key_points":["string"],"decisions":[{"decision":"string","status":"confirmed|proposed|unclear","evidence":"string"}],"actions":[{"task":"string","owner":"string or Not specified","deadline":"string or Not specified","status":"open","evidence":"string"}],"milestones":[{"milestone":"string","date":"string or Not specified","owner":"string or Not specified","dependency":"string"}],"risks":["string"],"open_questions":["string"],"suggested_questions":["string"],"agreements_to_confirm":["string"],"language_notes":"string"}. Preserve dates as spoken; never turn vague dates into exact dates.`;
     const user=`Meeting: ${title||'Untitled'}\nDate: ${meetingDate||'Not specified'}\nParticipants: ${participants||'Not specified'}\nLanguages: ${language||'Auto-detect'}\nContext: ${context||'None'}\nTRANSCRIPT:\n${transcript}`;
     const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:`Bearer ${API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({model:ANALYSIS_MODEL,response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:user}]})});
-    const data=await response.json();if(!response.ok)return res.status(response.status).json({error:data.error?.message||'Analysis failed.'});
+    const data=await response.json();if(!response.ok)return res.status(response.status).json(openAIError(data,'Analysis failed.'));
     const content=data.choices?.[0]?.message?.content;if(!content)return res.status(502).json({error:'The AI returned an empty analysis.'});res.json(JSON.parse(content));
   }catch(err){res.status(500).json({error:err.message||'Analysis failed.'})}
 });
