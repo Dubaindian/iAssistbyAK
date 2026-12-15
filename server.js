@@ -33,8 +33,17 @@ const OWNER_NAME = process.env.OWNER_NAME || 'Ashish Kochhar';
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const PORT = Number(process.env.PORT || 3000);
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const ANALYSIS_MODEL = process.env.GEMINI_ANALYSIS_MODEL || 'gemini-2.5-flash';
-const QUICK_ANSWER_MODEL = process.env.GEMINI_QUICK_MODEL || 'gemini-2.5-flash';
+// Gemini retired the legacy 2.5 Flash model for this app's current API access.
+// Normalize legacy environment overrides too, so stale Vercel variables cannot
+// silently keep Quick Answer or meeting analysis on the unavailable model.
+function configuredGeminiModel(value) {
+  const model = String(value || '').trim();
+  return !model || model === 'gemini-2.5-flash' || model === 'models/gemini-2.5-flash'
+    ? 'gemini-3.5-flash-lite'
+    : model.replace(/^models\\//, '');
+}
+const ANALYSIS_MODEL = configuredGeminiModel(process.env.GEMINI_ANALYSIS_MODEL);
+const QUICK_ANSWER_MODEL = configuredGeminiModel(process.env.GEMINI_QUICK_MODEL);
 const quickAnswerHits = new Map();
 const ROLES = ['viewer', 'editor', 'enhanced_editor', 'full_access'];
 const ROLE_LABELS = { viewer: 'Viewer', editor: 'Editor', enhanced_editor: 'Enhanced Editor', full_access: 'Full Access' };
@@ -443,7 +452,7 @@ app.post('/api/transcribe', requireAuth, requireEditor, requireKey, upload.singl
       (hints.length ? 'Likely languages: '+hints.join(', ')+'. ' : 'Detect the spoken language automatically. ')+
       (context ? 'Context and terminology: '+context : '');
     const result=await geminiGenerate({
-      model: process.env.GEMINI_TRANSCRIPTION_MODEL || 'gemini-2.5-flash',
+      model: configuredGeminiModel(process.env.GEMINI_TRANSCRIPTION_MODEL),
       contents: [{ role:'user', parts:[
         { text: prompt },
         { inlineData: { mimeType: req.file.mimetype || 'audio/webm', data: req.file.buffer.toString('base64') } }
