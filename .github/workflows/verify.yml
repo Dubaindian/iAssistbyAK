@@ -1,0 +1,29 @@
+name: Verify iAssist
+on:
+  push:
+    branches: ["main", "v0/turso-serverless-fix", "repair/**"]
+  pull_request:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --check api/index.js
+      - name: Check inline browser scripts
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('public/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline scripts found');
+          scripts.forEach((match, index) => {
+            if (match[1].trim()) new Function(match[1]);
+            console.log('Inline script', index + 1, 'syntax OK');
+          });
+          NODE
