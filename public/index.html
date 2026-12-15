@@ -355,6 +355,17 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
  let recognition=null, listening=false, shouldListen=false, speechPaused=false, lastAnswer='', pendingSpeech='', flushTimer=null, lastSubmitted='', requestInFlight=false;
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  function setState(t){$('quickStatus').textContent=t}
+ // This script runs in its own closure; define its own response parser.
+ async function readApiResponse(response){
+  const raw=await response.text();
+  let data;
+  try{data=raw?JSON.parse(raw):{}}catch{
+   const detail=raw.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim().slice(0,240);
+   throw Error(detail||('Server returned an unreadable response (HTTP '+response.status+').'));
+  }
+  if(!response.ok)throw Error(data.error||data.message||('Request failed (HTTP '+response.status+').'));
+  return data;
+ }
  function stopListening(){shouldListen=false;listening=false;clearTimeout(flushTimer);try{recognition&&recognition.stop()}catch{};$('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';if($('quickStatus').textContent==='Listening for a question…')setState('Listening stopped')}
  function isLikelyQuestion(text){
   const t=text.trim().toLowerCase().replace(/[.!]+$/,'');
