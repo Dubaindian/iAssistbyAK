@@ -150,6 +150,27 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '8mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Keep health reporting available even when the database is misconfigured.
+app.get('/api/health', async (req, res) => {
+  try {
+    await dbReady;
+    await get('SELECT 1 AS ready');
+    return res.json({
+      ok: true, server: 'online', database: 'connected',
+      aiConfigured: Boolean(API_KEY), emailConfigured: Boolean(mailer),
+      appName: 'iAssist by AK'
+    });
+  } catch (error) {
+    console.error('Health check:', error.message);
+    return res.status(200).json({
+      ok: true, server: 'online', database: 'unavailable',
+      aiConfigured: Boolean(API_KEY), emailConfigured: Boolean(mailer),
+      appName: 'iAssist by AK'
+    });
+  }
+});
+
 app.use(async (req, res, next) => {
   try {
     await dbReady;
@@ -217,17 +238,7 @@ function openAIError(data, fallback) {
   return { code, error: err.message || fallback };
 }
 
-app.get('/api/health', asyncRoute(async (req, res) => {
-  await get('SELECT 1 AS ready');
-  res.json({
-    ok: true,
-    server: 'online',
-    database: 'connected',
-    aiConfigured: Boolean(API_KEY),
-    emailConfigured: Boolean(mailer),
-    appName: 'iAssist by AK'
-  });
-}));
+
 app.get('/api/auth/me', asyncRoute(async (req, res) => {
   if (req.session.tempUser) {
     if (req.session.tempUser.expiresAt <= Date.now()) { req.session.destroy(()=>{}); return res.json({ authenticated: false }); }
