@@ -221,11 +221,13 @@ function requireKey(req, res, next) {
   next();
 }
 
-async function geminiGenerate({ model, contents, config = {} }) {
+async function geminiGenerate({ model, contents, config = {}, tools: geminiTools }) {
+  const requestBody = { contents, generationConfig: { temperature: 0.2, ...config } };
+  if (geminiTools?.length) requestBody.tools = geminiTools;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-    body: JSON.stringify({ contents, generationConfig: { temperature: 0.2, ...config } })
+    body: JSON.stringify(requestBody)
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -419,7 +421,8 @@ app.post('/api/quick-answer', requireAuth, requireQuickPortal, requireKey, async
     const result=await geminiGenerate({
       model: QUICK_ANSWER_MODEL,
       contents: [{ role: 'user', parts: [{ text: 'You are AK Quick Answer, a fast research assistant. Research the question accurately. Use Google Search grounding for current, factual, or externally verifiable information. Prioritise authoritative sources. Start with a direct, concise answer suitable to say aloud in 1–3 sentences. Flag uncertainty and never invent facts. For medical, legal, or financial matters, give general information and indicate when an expert is needed.\n\nQuestion: ' + question }] }],
-      config: { tools: [{ google_search: {} }], maxOutputTokens: 700 }
+      tools: [{ google_search: {} }],
+      config: { maxOutputTokens: 700 }
     });
     const grounding = result.candidate?.groundingMetadata?.groundingChunks || [];
     const citations = grounding.map(x => x.web).filter(x => x?.uri).map(x => ({ title: x.title || x.uri, url: x.uri })).filter((x,i,arr)=>arr.findIndex(y=>y.url===x.url)===i);
