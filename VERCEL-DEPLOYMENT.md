@@ -1,26 +1,48 @@
-# Vercel deployment — Turso-backed runtime
+# Vercel deployment — Turso-backed Express runtime
 
-The app uses Turso/libSQL for account data and server-side sessions so Vercel
-Functions do not depend on a writable local database file or in-memory sessions.
+This project deploys the Express application as a Vercel Node.js Function through `api/index.js`. The rewrite in `vercel.json` sends app/API requests to that function; Express serves the files in `public/` and handles the original request paths.
 
-Required Vercel environment variables:
-- `TURSO_DATABASE_URL`
-- `TURSO_AUTH_TOKEN`
-- `SESSION_SECRET` (32+ characters)
-- `OWNER_PASSWORD` (12+ characters; only used when creating the owner in an empty database)
+## Required Vercel settings
 
-The first request creates missing tables with `CREATE TABLE IF NOT EXISTS` and
-creates the reserved owner account only if it does not already exist. Existing
-Turso rows are not dropped or overwritten by schema setup. Keep the project on
-Node.js 22.x (also declared in `.nvmrc` and `package.json`) for a consistent
-runtime.
+- Root Directory: repository root.
+- Framework Preset: Other.
+- Node.js version: 22.x (also declared in `.nvmrc` and `package.json`).
+- Build command: leave empty unless Vercel requires a command.
+- Output Directory: leave empty.
+- Install command: `npm install` (or `npm ci` when the committed lockfile is present).
 
-The previous Vercel deployment could not open its bundled SQLite file, and no
-legacy `data.sqlite` file is present in this checkout. Consequently, this change
-cannot import data from an unavailable local SQLite database. If that database
-contains records not already in Turso, export it from its original host and import
-those records separately before relying on them.
+## Required Production environment variables
 
-After deploying, verify `/api/health`, owner login, session persistence across
-separate requests, and the owner approval/code-management routes. Meeting history
-remains browser-local as described in the README.
+Set these in Vercel → Project → Settings → Environment Variables, selecting **Production** (and Preview/Development if desired):
+
+- `TURSO_DATABASE_URL`: the libSQL database URL, for example `libsql://your-db-name.turso.io`.
+- `TURSO_AUTH_TOKEN`: the database authentication token.
+- `SESSION_SECRET`: a unique random string with at least 32 characters.
+- `OWNER_PASSWORD`: a unique initial owner password with at least 12 characters. It is used only if the owner account does not already exist in the database.
+- `OPENAI_API_KEY`: server-side API key for AI features. Never add it to frontend code or commit it to GitHub.
+
+Optional:
+- `OWNER_EMAIL`, `OWNER_NAME`
+- `OPENAI_ANALYSIS_MODEL`, `OPENAI_QUICK_MODEL` (defaults to `gpt-6.3-astra`)
+- SMTP settings: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
+- `APP_BASE_URL` (set to the public HTTPS app URL)
+
+After adding or changing variables, trigger a new Production deployment. Existing owner passwords are not overwritten when the owner already exists in Turso.
+
+## Verify after deployment
+
+1. Open `https://YOUR-DOMAIN/api/health`. It should return JSON with `server: "online"` and `database: "connected"`. `aiConfigured` reports whether the API key is present; it does not prove the key has credits or that the provider will accept a request.
+2. Sign in with the existing owner account.
+3. Test session persistence by refreshing and opening a second page.
+4. Test one short transcription and one Quick Answer request.
+5. Check Vercel → Deployments → latest deployment → Functions/Runtime Logs if any route fails.
+
+## Important notes
+
+- The health endpoint reports the web server separately from database and AI configuration. A missing key or exhausted provider quota must not be presented as the web server being offline.
+- The app stores account records and sessions in Turso. Meeting history remains in browser local storage and does not automatically sync across devices.
+- The current meeting capture sends six-second audio segments to the transcription endpoint. It is incremental chunk transcription, not a continuous Realtime/WebSocket session. Network/provider failures are retried up to three times per segment.
+- Browser speech recognition in AK Quick Answer varies by browser, operating system, microphone and network. It can automatically submit clearly detected questions; it cannot guarantee recognition of whispers or distant speech. Keep the page visible and obtain participant consent.
+- Browser speech synthesis uses the browser/operating system's selected audio output. The web app cannot reliably force all browsers to a specific headset without device support.
+- API usage, including transcription, model inference and web search, is billed separately by the AI provider. A code change cannot replenish exhausted credits.
+- The previous SQLite database cannot be imported unless its original file is recovered and exported separately.
