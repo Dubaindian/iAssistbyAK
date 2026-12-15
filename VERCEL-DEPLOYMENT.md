@@ -1,6 +1,6 @@
 # Vercel deployment — Turso-backed Express runtime
 
-This project deploys the Express application as a Vercel Node.js Function through `api/index.js`. The rewrite in `vercel.json` sends app/API requests to that function; Express serves the files in `public/` and handles the original request paths.
+This project uses Vercel's native Express detection for the root `server.js` entry point, which exports the Express app. Vercel serves files under `public/` from its CDN; the Express app handles API routes.
 
 ## Required Vercel settings
 
@@ -10,6 +10,7 @@ This project deploys the Express application as a Vercel Node.js Function throug
 - Build command: leave empty unless Vercel requires a command.
 - Output Directory: leave empty.
 - Install command: `npm install` (or `npm ci` when the committed lockfile is present).
+- Vercel detects the root `server.js` Express app; do not add a catch-all rewrite to an extra API wrapper.
 
 ## Required Production environment variables
 
