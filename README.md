@@ -67,7 +67,7 @@ The owner account is created the first time the service starts against an empty 
 | `OPENAI_QUICK_MODEL` | No | Model for AK Quick Answer with web search; default `gpt-6.3-astra`. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | For email signup | SMTP delivery for access requests and approval notifications. |
 | `APP_BASE_URL` | No | Public app URL used in email links; if omitted, request host is used. |
-| `DB_FILE` | No | SQLite database path; Render blueprint uses `/var/data/iassist.sqlite`. |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Yes | Turso/libSQL connection for account records and sessions. |
 | `PORT` | No | Server port; hosting platform usually supplies this. |
 
 ## Roles
@@ -82,7 +82,7 @@ The owner account is created the first time the service starts against an empty 
 
 This is a testable starter, not a fully hardened enterprise product. In particular:
 
-- Meeting content/history is stored in each browser's local storage and does not sync between devices or users. The account database is server-side SQLite.
+- Meeting content/history is stored in each browser's local storage and does not sync between devices or users. Account records and server-side sessions are stored in Turso.
 - The default Express session store is in-memory; sessions can be lost when the server restarts. Use a persistent production session store before scaling or multi-instance deployment.
 - Add rate limiting, CSRF protection, account recovery, audit logging, backup/restore, retention/deletion controls, encryption-at-rest strategy, and security testing before public commercial launch.
 - Configure HTTPS for public use; microphone access requires a secure context.

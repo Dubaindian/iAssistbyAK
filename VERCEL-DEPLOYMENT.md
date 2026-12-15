@@ -1,41 +1,26 @@
-# Vercel deployment — Node runtime and database requirements
+# Vercel deployment — Turso-backed runtime
 
-## Fix for `better-sqlite3` / Node 26 build failure
+The app uses Turso/libSQL for account data and server-side sessions so Vercel
+Functions do not depend on a writable local database file or in-memory sessions.
 
-The previous package allowed any Node version `>=20`. Vercel therefore selected Node
-26.15.0. The installed `better-sqlite3` version may not have a prebuilt binary for
-that runtime, which triggers a native `node-gyp` compilation and fails in the build.
+Required Vercel environment variables:
+- `TURSO_DATABASE_URL`
+- `TURSO_AUTH_TOKEN`
+- `SESSION_SECRET` (32+ characters)
+- `OWNER_PASSWORD` (12+ characters; only used when creating the owner in an empty database)
 
-This release pins the project to **Node.js 22.x**, a supported LTS runtime with
-better availability of compatible `better-sqlite3` prebuilt binaries.
+The first request creates missing tables with `CREATE TABLE IF NOT EXISTS` and
+creates the reserved owner account only if it does not already exist. Existing
+Turso rows are not dropped or overwritten by schema setup. Keep the project on
+Node.js 22.x (also declared in `.nvmrc` and `package.json`) for a consistent
+runtime.
 
-Before redeploying:
-1. In Vercel, open **Project → Settings → General → Node.js Version** and select
-   **22.x** (if the setting is available).
-2. Redeploy with **Clear Build Cache** enabled.
-3. Confirm the build log reports Node 22.x, not Node 26.x.
+The previous Vercel deployment could not open its bundled SQLite file, and no
+legacy `data.sqlite` file is present in this checkout. Consequently, this change
+cannot import data from an unavailable local SQLite database. If that database
+contains records not already in Turso, export it from its original host and import
+those records separately before relying on them.
 
-The repository also includes `.nvmrc` set to `22` and `package.json` now declares
-`"engines": { "node": "22.x" }`.
-
-## Important: database persistence is a separate production blocker
-
-This app currently uses `better-sqlite3` and writes its database to a local file.
-Vercel Functions have an ephemeral/read-only deployment filesystem for application
-data; a SQLite file inside the deployment is not a durable shared database.
-Pinning Node 22 addresses the native-module build issue only. It does **not** make
-SQLite safe for a live multi-user Vercel deployment.
-
-Before public production use:
-1. Provision managed PostgreSQL (for example, Neon or Supabase).
-2. Migrate `users`, `approval_tokens`, `quick_portal_access`, and
-   `temporary_access_codes` to PostgreSQL.
-3. Replace `better-sqlite3` operations with a PostgreSQL client and parameterized SQL.
-4. Configure a durable PostgreSQL-backed session store.
-5. Add `DATABASE_URL`, `SESSION_SECRET`, `OWNER_PASSWORD`, `OPENAI_API_KEY`, and
-   SMTP settings as Vercel environment variables.
-6. Test owner bootstrap, registration approvals, code redemption, expiry,
-   revocation, rate limits, and cross-instance sessions before public launch.
-
-Do not treat a successful build as proof that authentication and stored data will
-persist correctly in production.
+After deploying, verify `/api/health`, owner login, session persistence across
+separate requests, and the owner approval/code-management routes. Meeting history
+remains browser-local as described in the README.
