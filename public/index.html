@@ -182,25 +182,39 @@ function page(name){document.querySelectorAll('.page').forEach(x=>x.classList.ad
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>page(b.dataset.goto));
 async function api(path,body,method='POST'){const r=await fetch(path,{method,body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'}});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
-async function health(){try{let d=await api('/api/health',null,'GET');$('apiStatus').textContent=d.aiConfigured?'AI connected':'API key required';$('apiStatus').style.background=d.aiConfigured?'#dff5eb':'#fff0d9'}catch(e){$('apiStatus').textContent='Server unavailable'}}
+async function health(){try{const d=await api('/api/health',null,'GET');if(d.server!=='online')throw Error('Backend unavailable');if(d.database!=='connected'){$('apiStatus').textContent='Server online · database unavailable';$('apiStatus').style.background='#fff0d9'}else if(!d.aiConfigured){$('apiStatus').textContent='Server online · AI not configured';$('apiStatus').style.background='#fff0d9'}else{$('apiStatus').textContent='Server online · AI configured';$('apiStatus').style.background='#dff5eb'}}catch(e){$('apiStatus').textContent='Server unavailable';$('apiStatus').style.background='#fde8e8'}}
 health();
 function tick(){seconds++;$('timer').textContent=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function updateWords(){$('wordCount').textContent=$('transcript').value.trim().split(/\s+/).filter(Boolean).length+' words'}
 $('transcript').addEventListener('input',updateWords);
 async function sendAudio(blob,name='live-chunk.webm'){
- const fd=new FormData();fd.append('audio',blob,name);fd.append('languages',languages().join(','));fd.append('context',$('context').value);
- try{const d=await api('/api/transcribe',fd);if(d.text){$('transcript').value+=($('transcript').value.trim()?'\n':'')+d.text;updateWords();autosave()}notify('Transcribed another audio segment.')}
- catch(e){notify('Transcription issue: '+e.message)}
+  if(!blob || !blob.size)return;
+  for(let attempt=1;attempt<=3;attempt++){
+   try{
+    const fd=new FormData();fd.append('audio',blob,name);fd.append('languages',languages().join(','));fd.append('context',$('context').value);
+    const d=await api('/api/transcribe',fd);
+    if(d.text){$('transcript').value+=($('transcript').value.trim()?'\n':'')+d.text;updateWords();autosave()}
+    notify(d.text?'Live transcript updated.':'Listening…');return true;
+   }catch(e){
+    if(attempt===3){notify('Transcription failed after 3 attempts: '+e.message);return false}
+    notify('Transcription interrupted. Retrying segment ('+attempt+'/3)…');
+    await new Promise(resolve=>setTimeout(resolve,800*attempt));
+   }
+  }
 }
 $('record').onclick=async()=>{
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:true});let mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
-  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});recorder.ondataavailable=e=>{if(e.data.size>0){chunkQueue=chunkQueue.then(()=>sendAudio(e.data,`live-${Date.now()}.webm`))}};
-  recorder.start(12000);recording=true;paused=false;seconds=0;clock=setInterval(tick,1000);$('record').classList.add('live');$('recordLabel').textContent='Listening…';$('record').disabled=true;$('pause').disabled=false;$('stop').disabled=false;notify('Microphone active. Audio is sent to your configured transcription service in short chunks.');
- }catch(e){notify('Microphone unavailable: '+e.message)}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('This browser does not support microphone recording. Try current Chrome, Edge or Safari over HTTPS.');
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:64000}:{audioBitsPerSecond:64000});
+  recorder.ondataavailable=e=>{if(e.data.size>0){const segment=e.data;chunkQueue=chunkQueue.then(()=>sendAudio(segment,'live-'+Date.now()+'.webm')).catch(err=>{notify('Audio queue recovered: '+err.message)})}};
+  recorder.onerror=e=>notify('Recorder error: '+(e.error?.message||'microphone capture failed'));
+  recorder.start(6000);recording=true;paused=false;seconds=0;clock=setInterval(tick,1000);$('record').classList.add('live');$('recordLabel').textContent='Listening…';$('record').disabled=true;$('pause').disabled=false;$('stop').disabled=false;notify('Listening continuously. Transcript updates as each short audio segment is processed.');
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;notify('Microphone unavailable: '+e.message)}
 };
 $('pause').onclick=()=>{if(!recorder)return;if(!paused){recorder.pause();paused=true;clearInterval(clock);$('pause').textContent='Resume';$('recordLabel').textContent='Paused'}else{recorder.resume();paused=false;clock=setInterval(tick,1000);$('pause').textContent='Pause';$('recordLabel').textContent='Listening…'}};
-$('stop').onclick=async()=>{if(!recorder)return;recording=false;clearInterval(clock);recorder.stop();stream.getTracks().forEach(t=>t.stop());await chunkQueue;$('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('record').classList.remove('live');$('recordLabel').textContent='Capture stopped';$('pause').textContent='Pause';notify('Capture stopped. All queued audio segments have been processed.');autosave()};
+$('stop').onclick=async()=>{if(!recorder)return;recording=false;clearInterval(clock);const stopped=new Promise(resolve=>recorder.addEventListener('stop',resolve,{once:true}));recorder.stop();await stopped;stream?.getTracks().forEach(t=>t.stop());await chunkQueue;stream=null;recorder=null;$('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('record').classList.remove('live');$('recordLabel').textContent='Capture stopped';$('pause').textContent='Pause';notify('Capture stopped. All queued audio segments have been processed.');autosave()};
 $('transcribeUpload').onclick=async()=>{const f=$('audioFile').files[0];if(!f)return alert('Choose an audio file first.');if(f.size>25*1024*1024)return alert('File exceeds 25 MB. Split or compress it before uploading.');const fd=new FormData();fd.append('audio',f);fd.append('languages',languages().join(','));fd.append('context',$('context').value);$('transcribeUpload').disabled=true;$('transcribeUpload').textContent='Transcribing…';try{const d=await api('/api/transcribe',fd);$('transcript').value+=($('transcript').value.trim()?'\n':'')+d.text;updateWords();autosave();notify('Audio transcription completed. Detected language: '+(d.languages||[]).map(x=>x.code).join(', '))}catch(e){alert(e.message)}finally{$('transcribeUpload').disabled=false;$('transcribeUpload').textContent='Transcribe uploaded file'}};
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function list(items){return items?.length?'<ul>'+items.map(x=>'<li>'+safe(typeof x==='string'?x:JSON.stringify(x))+'</li>').join('')+'</ul>':'<p class="muted">None identified.</p>'}
