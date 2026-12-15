@@ -10,7 +10,7 @@ A responsive, installable web app / PWA starter for meeting capture, audio trans
 
 - The incorrect orbit inscription has been removed from the app logo.
 - The exact wording **“Kochhar’s”** now appears subtly along the gold orbital arc in the SVG brand mark.
-- The final Dubai skyline login artwork, including a very subtle “Kochhar’s” micro-inscription on the gold orbital arc, is included at `public/iassist-login-hero.png` and used as the authentication-page backdrop.
+- A generated Dubai skyline login backdrop is included at `public/iassist-login-hero.png` and used behind the authentication panel. The original referenced skyline artwork was not present in the supplied files.
 - The actual HTML login and signup forms remain functional controls; the artwork is decorative and does not replace authentication.
 
 ## What is included

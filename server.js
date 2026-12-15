@@ -149,6 +149,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '8mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(async (req, res, next) => {
   try {
     await dbReady;
@@ -162,7 +163,6 @@ app.use(session({
   store: new TursoSessionStore(),
   cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 }
 }));
-app.use(express.static(path.join(__dirname, 'public')));
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 function safeUser(row) { return { id: row.id, name: row.name, email: row.email, role: row.role, status: row.status, createdAt: row.created_at }; }
