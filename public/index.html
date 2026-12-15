@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="/iassist-logo.svg?v=20261215"><link rel="apple-touch-icon" href="/iassist-logo.svg?v=20261215">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554"><link rel="manifest" href="/manifest.webmanifest">
+<title>iAssist by AK — AI Meeting Assistant</title>
+<style>
+:root{--navy:#172554;--blue:#3156c9;--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#647089;--line:#e2e7f0;--green:#16845b;--red:#b83c48}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:17px max(18px,calc((100% - 1160px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:19px;margin:0}header small{opacity:.75}.wrap{display:none;max-width:1160px;margin:22px auto;padding:0 16px}
+.grid{display:grid;grid-template-columns:270px 1fr;gap:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px;box-shadow:0 3px 14px #14234a08}
+.side{align-self:start;position:sticky;top:12px}.nav{display:flex;flex-direction:column;gap:7px;margin-top:15px}.nav button{text-align:left;background:white;color:var(--ink)}
+button,.btn{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:10px 13px;background:#fff;color:var(--ink);font:inherit}
+button:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--blue);border-color:var(--blue);color:#fff}.danger{color:var(--red)}.active{background:#eaf0ff!important;border-color:#9bb0f3!important;color:#1e3a8a!important}
+input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit}
+textarea{min-height:115px;resize:vertical}label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.muted{color:var(--muted)}.small{font-size:12px}.pill{display:inline-block;padding:3px 8px;border-radius:99px;background:#edf1f8;color:#45516a;font-size:11px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.tabs button{font-size:13px}.tabpane{display:none}.tabpane.show{display:block}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.kpi{background:#f7f8fc;border-radius:11px;padding:12px}.kpi b{display:block;font-size:23px}
+.record{width:64px;height:64px;border-radius:50%;background:#c73545;color:#fff;border:6px solid #f8dfe3;font-size:22px}.record.live{animation:pulse 1.5s infinite}@keyframes pulse{50%{box-shadow:0 0 0 9px #d83c4920}}
+.item{border:1px solid var(--line);border-radius:10px;padding:11px;margin:8px 0;background:#fff}.item h4{margin:0 0 4px}.item p{margin:3px 0}.item select,.item input{margin-top:5px}
+.hidden{display:none!important}.empty{color:var(--muted);padding:14px;border:1px dashed var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{background:#f2f5fb}
+footer{padding:22px 0;color:var(--muted);font-size:11px}
+.auth-shell{max-width:470px;margin:6vh auto;padding:18px}.auth-card{background:white;border:1px solid var(--line);border-radius:17px;padding:23px;box-shadow:0 12px 40px #14234a12}.auth-brand{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:800;color:var(--navy)}.auth-logo{width:64px;height:64px;object-fit:contain}.brand-lockup{display:flex;align-items:center;gap:10px}.brand-logo{width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 0 9px #24aaff66)}.quiet{background:transparent;border:1px solid var(--line);margin-top:10px;width:100%}.auth-switch{display:flex;gap:8px;margin:14px 0}.auth-switch button{flex:1}.notice{padding:11px;border-radius:9px;background:#eef3ff;color:#243c79;font-size:13px;margin:12px 0}.auth-error{color:#a42a37;font-size:13px;margin-top:10px}.copyright{text-align:center;color:var(--muted);font-size:11px;margin:15px 0}.owner-tools{background:#f8f9fd;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.side{position:static}.nav{display:grid;grid-template-columns:repeat(3,1fr)}.nav button{text-align:center;padding:8px 5px;font-size:12px}.wrap{margin:12px auto}.card{padding:14px}}
+
+/* iAssist cinematic authentication experience — responsive across phones, tablets and desktops */
+body:has(#authGate:not(.hidden)){background:#020817;color:#eef7ff;min-height:100vh;overflow-x:hidden}
+body:has(#authGate:not(.hidden))>header{display:none}
+body:has(#authGate:not(.hidden))::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(2,8,23,.12),rgba(2,8,23,.32)),url("/iassist-login-hero.png?v=20261215") center 38%/cover no-repeat,linear-gradient(135deg,#020817,#06142e 55%,#020817)}
+body:has(#authGate:not(.hidden))::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 76% 52%,transparent 0 22%,#02081766 72%),linear-gradient(0deg,#020817 0%,transparent 28%,#02081722 100%)}
+.auth-shell{width:min(100%,1200px);max-width:1200px;min-height:100vh;margin:0 auto;padding:clamp(18px,4vw,54px);display:grid;place-items:center}
+.auth-card{width:min(100%,540px);position:relative;overflow:hidden;background:linear-gradient(145deg,#071a37eF,#06112bee 65%,#071d3beF);border:1px solid #278dff99;border-radius:28px;padding:clamp(22px,4vw,42px);box-shadow:0 0 0 1px #44b8ff22,0 0 45px #087dff40,inset 0 1px #ffffff20;color:#f1f7ff;backdrop-filter:blur(22px)}
+.auth-card:before{content:"";position:absolute;inset:-2px auto auto 12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,#55d9ff,transparent);box-shadow:0 0 24px #16aaff}
+.auth-brand{justify-content:center;color:#f6fbff;font-size:clamp(25px,4vw,36px);letter-spacing:-.04em;text-shadow:0 0 18px #1c9dff77}
+.auth-logo{width:clamp(66px,11vw,92px);height:clamp(66px,11vw,92px);filter:drop-shadow(0 0 18px #168dff99)}
+.auth-card>p{text-align:center;color:#b9cde9!important;margin:12px 0 18px}.auth-card .muted{color:#b9cde9!important}
+.auth-card .notice{background:#0c2a4c;border:1px solid #1e6aa1;color:#c7e9ff;text-align:center}
+.auth-card label{color:#b8cbe6}
+.auth-card input{background:#06142c;color:#f4f9ff;border:1px solid #4775a7;border-radius:13px;padding:13px 14px}
+.auth-card input:focus{outline:2px solid #26a9ff;outline-offset:1px;box-shadow:0 0 18px #168dff55}
+.auth-switch{gap:10px}.auth-switch button,.auth-card form button,.auth-card>.quiet{border-radius:13px;min-height:46px}
+.auth-card button.primary{background:linear-gradient(105deg,#0877f9,#08b5e9);border:1px solid #42caff;color:white;box-shadow:0 7px 24px #007bff44;font-weight:700}
+.auth-card button:not(.primary){background:#0a2040;color:#dceeff;border-color:#31577f}
+.auth-card .quiet{background:transparent!important;border-color:#bd9b42!important;color:#f4d783!important}
+.auth-error{color:#ff9fa8}.copyright{color:#a9bfdc;letter-spacing:.04em;margin-top:22px}
+@media(min-width:900px){.auth-shell{grid-template-columns:minmax(0,1fr) minmax(390px,520px);gap:clamp(24px,5vw,72px)}.auth-shell:before{content:"iAssist by AK";display:block;justify-self:center;align-self:center;font-size:clamp(38px,5.5vw,76px);font-weight:850;letter-spacing:-.06em;color:#e8f6ff;text-shadow:0 0 14px #1caaff,0 0 45px #087cff,0 0 90px #087cff55}.auth-shell:after{content:"Your AI Meeting & Knowledge Assistant";position:absolute;left:6%;top:calc(50% + 58px);width:44%;text-align:center;color:#c3dcfa;font-size:clamp(14px,1.5vw,20px);letter-spacing:.06em}}
+@media(max-width:600px){.auth-shell{padding:14px;min-height:100svh}.auth-card{border-radius:22px;padding:22px 18px}.auth-brand{font-size:26px}.auth-logo{width:62px;height:62px}.auth-switch button{font-size:14px;padding:9px 7px}}
+@media(prefers-reduced-motion:no-preference){.auth-card{animation:auth-arrive .8s cubic-bezier(.2,.8,.2,1) both}@keyframes auth-arrive{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}}
+/* Keep the live controls aligned with the login panel in the supplied artwork. */
+body:has(#authGate:not(.hidden))::before{background:linear-gradient(90deg,rgba(2,8,23,.12),rgba(2,8,23,.32)),url("/iassist-login-hero.png?v=20261215") center 38%/cover no-repeat,linear-gradient(135deg,#020817,#06142e 55%,#020817)}
+body:has(#authGate:not(.hidden))::after{background:radial-gradient(ellipse at 76% 52%,transparent 0 32%,#02081722 78%),linear-gradient(0deg,#02081733 0%,transparent 25%,#0208170a 100%)}
+.auth-shell{display:flex;justify-content:center;align-items:flex-start;padding:clamp(270px,45.5vh,394px) 18px 24px}
+.auth-card{width:min(100%,clamp(360px,32vw,500px));padding:12px clamp(18px,2.5vw,30px);border-radius:24px;background:#06142c}
+.auth-brand{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.auth-card>.muted.small,.auth-card>.notice{display:none}
+.auth-card label{margin:4px 0 2px}
+.auth-card #loginForm label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.auth-card #loginForm input{padding:9px 12px;margin-bottom:8px}
+.auth-switch{gap:8px;margin:6px 0 2px}
+.auth-switch #showLogin.primary{display:none}
+.auth-card .auth-switch button,.auth-card form button,.auth-card>.quiet{min-height:38px}
+.auth-card form button{margin-top:8px!important}
+.auth-card>.quiet{margin-top:4px;padding:7px 10px}
+.auth-card>#installApp{display:none!important}
+.copyright{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(min-width:900px){.auth-shell{grid-template-columns:none;gap:0}.auth-shell:before,.auth-shell:after{display:none}}
+@media(max-width:600px){.auth-shell{padding:32vh 14px 24px;min-height:100svh}.auth-card{width:min(100%,420px);padding:12px 18px}.auth-switch{margin:6px 0 2px}.auth-card input{padding:9px 12px}.auth-card label{margin:4px 0 2px}}
+
+</style>
+</head>
+<body>
+<header><div class="brand-lockup"><img src="/iassist-logo.svg?v=20261215" alt="" class="brand-logo"><div><h1>iAssist by AK</h1><small>Owned by Ashish Kochhar · Listen · Understand · Decide · Follow through</small></div></div><div class="row"><span id="apiStatus" class="pill">Checking AI connection…</span><button id="headerLogout" class="hidden">Sign out</button></div></header>
+<div id="authGate" class="auth-shell">
+ <div class="auth-card">
+  <div class="auth-brand"><img src="/iassist-logo.svg?v=20261215" alt="" class="auth-logo"><span>iAssist by AK</span></div>
+  <p class="muted small">A private AI meeting workspace owned by Ashish Kochhar.</p>
+  <div class="notice">New accounts require owner approval before access is granted.</div>
+  <form id="loginForm"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Email address" required><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" required><button class="primary" style="width:100%;margin-top:16px">Sign in securely</button></form>
+  <form id="codeLoginForm" class="hidden"><label for="temporaryCode">Temporary secret code</label><input id="temporaryCode" autocomplete="one-time-code" required minlength="8" maxlength="24" placeholder="Enter code provided by Ashish"><p class="small muted">Single-use code. Access expires automatically at the time set by the owner.</p><button class="primary" style="width:100%;margin-top:16px">Use temporary access</button></form>
+  <div class="auth-switch"><button id="showLogin" class="primary">Sign in</button><button id="showSignup">Create account</button></div>
+  <button id="showCodeLogin" class="quiet" type="button">Temporary access code →</button>
+  <button id="installApp" class="quiet hidden" type="button">Install iAssist on this device</button>
+  <p class="small muted" style="text-align:center">On iPhone/iPad: open this page in Safari, tap Share, then Add to Home Screen.</p>
+  <form id="signupForm" class="hidden"><label for="signupName">Full name</label><input id="signupName" required minlength="2"><label for="signupEmail">Email address</label><input id="signupEmail" type="email" required autocomplete="email"><label for="signupPassword">Create password (12+ characters)</label><input id="signupPassword" type="password" required minlength="12" autocomplete="new-password"><label for="signupConfirm">Confirm password</label><input id="signupConfirm" type="password" required minlength="12" autocomplete="new-password"><button class="primary" style="width:100%;margin-top:16px">Request access</button></form>
+  <div id="authMessage" role="status" class="auth-error"></div>
+  <div class="copyright">Developed and Reserved by Ashish Kochhar</div>
+ </div>
+</div>
+<div class="wrap">
+<div class="grid">
+<aside class="card side">
+ <b>Meeting workspace</b><p class="muted small">Create a meeting, capture discussion and produce approved minutes.</p>
+ <div class="nav">
+  <button class="active" data-page="meeting">Meeting setup</button><button data-page="capture">Capture & transcript</button><button data-page="analysis">AI intelligence</button><button data-page="actions">Action tracker</button><button data-page="documents">MoM / MOA</button><button data-page="history">Meeting history</button><button id="ownerNav" data-page="owner" class="hidden">Owner access</button><button id="quickNav" data-page="quick" class="hidden">AK Quick Answer</button>
+ </div>
+ <hr style="border:0;border-top:1px solid var(--line);margin:17px 0">
+ <button id="newMeeting" style="width:100%">＋ New meeting</button>
+ <p class="small muted">Privacy first: obtain participant consent before recording. API keys remain on the server.</p>
+</aside>
+<main>
+<section id="page-meeting" class="card page">
+ <div class="row between"><div><h2 style="margin:0">Meeting details</h2><p class="muted small">Set the context to improve transcription and analysis.</p></div><span class="pill">01 / Setup</span></div>
+ <label for="title">Meeting title</label><input id="title" placeholder="Project steering committee">
+ <div class="row"><div style="flex:1"><label for="date">Date</label><input id="date" type="date"></div><div style="flex:1"><label for="type">Meeting type</label><select id="type"><option>Business meeting</option><option>Project review</option><option>Client meeting</option><option>Management meeting</option><option>Negotiation</option><option>Other</option></select></div></div>
+ <label for="participants">Participants (one per line or comma-separated)</label><textarea id="participants" style="min-height:75px" placeholder="Name — role / organisation"></textarea>
+ <label for="languages">Expected languages (ISO codes, comma-separated)</label><input id="languages" placeholder="en, ar, hi, fr, es, zh">
+ <label for="context">Meeting context / terminology / project names</label><textarea id="context" style="min-height:75px" placeholder="Background, acronyms, project terms, agenda…"></textarea>
+ <div class="row" style="margin-top:15px"><button class="primary" data-goto="capture">Continue to capture →</button><button id="saveMeeting">Save meeting</button></div>
+</section>
+
+<section id="page-capture" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">Capture & transcript</h2><p class="muted small">Live microphone capture or upload an existing recording.</p></div><span class="pill">02 / Capture</span></div>
+ <div class="card" style="background:#f8f9fd;text-align:center;margin:12px 0">
+  <button id="record" class="record" aria-label="Start recording">●</button><h3 id="recordLabel">Ready to listen</h3><b id="timer">00:00:00</b><p class="small muted" id="recordInfo">Live capture records in short segments and transcribes them incrementally.</p>
+  <div class="row" style="justify-content:center"><button id="pause" disabled>Pause</button><button id="stop" class="danger" disabled>Stop</button></div>
+ </div>
+ <label for="audioFile">Upload audio recording</label><input id="audioFile" type="file" accept="audio/*,video/mp4,video/webm">
+ <div class="row" style="margin-top:8px"><button id="transcribeUpload" class="primary">Transcribe uploaded file</button><span class="small muted">Up to 25 MB per upload.</span></div>
+ <label for="transcript">Transcript (editable)</label><textarea id="transcript" style="min-height:280px" placeholder="Live or uploaded transcript will appear here. You can also paste notes or a transcript."></textarea>
+ <div class="row between"><span class="small muted" id="wordCount">0 words</span><button id="analyse" class="primary">Analyse meeting with AI →</button></div>
+</section>
+
+<section id="page-analysis" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">AI meeting intelligence</h2><p class="muted small">Structured extraction grounded in the transcript.</p></div><span class="pill">03 / Understand</span></div>
+ <div id="analysisOutput" class="empty">Run AI analysis to see the executive summary, key points, decisions, risks and suggested questions.</div>
+</section>
+
+<section id="page-actions" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">Action & timeline tracker</h2><p class="muted small">Review owners and dates before circulating.</p></div><button id="addAction">＋ Add action</button></div>
+ <div id="actionOutput" class="empty">AI-extracted actions will appear here after analysis.</div>
+</section>
+
+<section id="page-documents" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">Meeting documents</h2><p class="muted small">Create an editable MoM or agreement draft.</p></div><span class="pill">04 / Document</span></div>
+ <label for="docType">Document type</label><select id="docType"><option>Minutes of Meeting (MoM)</option><option>Memorandum of Agreement (MOA) — draft for legal review</option></select>
+ <label for="docObjective">Objective / purpose</label><textarea id="docObjective" style="min-height:65px"></textarea>
+ <label for="docNotes">Additional notes / scope</label><textarea id="docNotes" style="min-height:65px"></textarea>
+ <label for="preparedBy">Prepared by</label><input id="preparedBy" placeholder="Name / department">
+ <label for="nextDate">Next meeting / review date</label><input id="nextDate" type="date">
+ <div class="row" style="margin-top:12px"><button id="generateDoc" class="primary">Generate document</button><button id="printDoc">Print / Save PDF</button><button id="downloadDoc">Download Word-compatible file</button></div>
+ <div id="documentOutput" class="item" contenteditable="true" style="min-height:250px;margin-top:14px">Your generated document will appear here. You can edit it before exporting.</div>
+ <p class="small muted">Word export is an editable HTML-based .doc file. Use Print / Save PDF for PDF output. For production deployment, add a true DOCX renderer and approval workflow.</p>
+</section>
+
+<section id="page-history" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">Meeting history</h2><p class="muted small">Saved locally in this browser.</p></div><button id="refreshHistory">Refresh</button></div>
+ <div id="historyList" class="empty">No saved meetings yet.</div>
+</section>
+<section id="page-owner" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">Owner access control</h2><p class="muted small">Only Ashish Kochhar can approve registrations and assign access levels.</p></div><span class="pill">OWNER ONLY</span></div>
+ <div class="owner-tools"><h3>Change your owner password</h3><p class="small muted">Choose a unique password with at least 12 characters. Other signed-in sessions will be logged out.</p><form id="ownerPasswordForm"><label for="ownerCurrentPassword">Current password</label><input id="ownerCurrentPassword" type="password" autocomplete="current-password" required><label for="ownerNewPassword">New password</label><input id="ownerNewPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><label for="ownerConfirmPassword">Confirm new password</label><input id="ownerConfirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="primary" type="submit" style="margin-top:12px">Update password</button><p id="ownerPasswordMessage" class="small" role="status" aria-live="polite"></p></form></div>
+ <div class="owner-tools"><h3>Pending registration requests</h3><div id="pendingUsers" class="empty">Loading requests…</div></div>
+ <div class="owner-tools"><h3>Approved users & access levels</h3><div id="approvedUsers" class="empty">Loading users…</div></div>
+ <div class="owner-tools"><h3>Temporary access codes</h3><p class="small muted">Generate a random, single-use secret code. The recipient can redeem it once; access automatically expires. Maximum duration: 7 days. Share the code privately and only with the person you authorise.</p><div class="row"><div style="flex:1"><label for="tempHours">Duration (hours)</label><input id="tempHours" type="number" min="1" max="168" value="8"></div><div style="flex:1"><label for="tempRole">Temporary role</label><select id="tempRole"><option value="viewer">Viewer (read-only)</option><option value="editor">Editor</option></select></div></div><button id="generateTempCode" class="primary">Generate temporary secret code</button><div id="newTempCode" class="notice hidden" aria-live="polite"></div><div id="tempCodesList" class="empty">No temporary codes loaded.</div></div>
+ <div class="owner-tools"><h3>AK Quick Answer — delegated access</h3><p class="small muted">Only you can grant or revoke this separate portal permission. It is not included in Full Access.</p><div id="quickAccessUsers" class="empty">Loading eligible accounts…</div></div>
+ <p class="small muted">Full Access users can use all meeting-workspace features, but cannot approve accounts, change access roles, change ownership or access owner controls. Those powers remain exclusive to the owner account.</p>
+</section>
+
+<section id="page-quick" class="card page hidden">
+ <div class="row between"><div><h2 style="margin:0">AK Quick Answer</h2><p class="muted small">Private, real-time question research and spoken replies.</p></div><span class="pill">OWNER / INVITED ONLY</span></div>
+ <div class="notice"><b>Live listening is active only after you press Start listening.</b> Keep this portal visible. Tell nearby participants that audio is being transcribed. Far-field pickup depends on your microphone, room noise and distance; a headset or external microphone may work better.</div>
+ <div class="card" style="background:#f8f9fd;text-align:center;margin:12px 0"><div class="row" style="justify-content:center"><span id="quickMicState" class="pill">Microphone off</span><span id="quickResearchState" class="pill">Ready</span></div><h3 id="quickStatus">Ready for a question</h3><div class="row" style="justify-content:center;margin:12px 0"><button id="quickStart" class="primary">🎙 Start listening</button><button id="quickStop" class="danger" disabled>Stop listening</button></div><p class="small muted">Questions are transcribed in your browser and sent to the server for live web research. Your OpenAI API key stays on the server.</p></div>
+ <label for="quickLanguage">Spoken question language</label><select id="quickLanguage"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="ar-AE">Arabic (UAE)</option><option value="hi-IN">Hindi</option><option value="ur-PK">Urdu</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="es-ES">Spanish</option><option value="zh-CN">Chinese (Mandarin)</option></select>
+ <label for="quickQuestion">Recognised question (you can edit before asking)</label><textarea id="quickQuestion" placeholder="The question being asked nearby will appear here…" style="min-height:90px"></textarea>
+ <div class="row"><button id="quickAsk" class="primary">Research & answer now</button><label style="display:flex;align-items:center;gap:7px;margin:0"><input id="quickSpeak" type="checkbox" checked style="width:auto"> Speak answer aloud</label></div>
+ <div class="owner-tools"><div class="row between"><h3 style="margin:0">Suggested reply</h3><button id="quickRepeat" disabled>🔊 Repeat</button></div><div id="quickAnswer" class="empty" aria-live="polite">Your concise, researched answer will appear here.</div><div id="quickSources" class="small muted"></div></div>
+ <p class="small muted">Browser speech recognition availability varies. If unavailable, type or paste the question. Distant or quiet speech cannot be guaranteed.</p>
+</section>
+<footer>AI-generated notes can be inaccurate. Confirm transcript, decisions, action owners, deadlines and contractual wording with participants before relying on or signing a document.</footer>
+</main></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let recorder=null,stream=null,recording=false,paused=false,seconds=0,clock=null,chunkQueue=Promise.resolve(),analysis=null,actions=[],currentId=null;
+const languages=()=> $('languages').value.split(',').map(x=>x.trim()).filter(Boolean);
+const meeting=()=>({id:currentId||crypto.randomUUID(),title:$('title').value||'Untitled meeting',date:$('date').value, type:$('type').value,participants:$('participants').value,languages:$('languages').value,context:$('context').value,transcript:$('transcript').value,analysis,actions,updatedAt:new Date().toISOString()});
+function notify(msg){$('recordInfo').textContent=msg}
+function page(name){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-'+name).classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name))}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>page(b.dataset.goto));
+async function api(path,body,method='POST'){const r=await fetch(path,{method,body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'}});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function health(){try{let d=await api('/api/health',null,'GET');$('apiStatus').textContent=d.aiConfigured?'AI connected':'API key required';$('apiStatus').style.background=d.aiConfigured?'#dff5eb':'#fff0d9'}catch(e){$('apiStatus').textContent='Server unavailable'}}
+health();
+function tick(){seconds++;$('timer').textContent=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')}
+function updateWords(){$('wordCount').textContent=$('transcript').value.trim().split(/\s+/).filter(Boolean).length+' words'}
+$('transcript').addEventListener('input',updateWords);
+async function sendAudio(blob,name='live-chunk.webm'){
+ const fd=new FormData();fd.append('audio',blob,name);fd.append('languages',languages().join(','));fd.append('context',$('context').value);
+ try{const d=await api('/api/transcribe',fd);if(d.text){$('transcript').value+=($('transcript').value.trim()?'\n':'')+d.text;updateWords();autosave()}notify('Transcribed another audio segment.')}
+ catch(e){notify('Transcription issue: '+e.message)}
+}
+$('record').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});let mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});recorder.ondataavailable=e=>{if(e.data.size>0){chunkQueue=chunkQueue.then(()=>sendAudio(e.data,`live-${Date.now()}.webm`))}};
+  recorder.start(12000);recording=true;paused=false;seconds=0;clock=setInterval(tick,1000);$('record').classList.add('live');$('recordLabel').textContent='Listening…';$('record').disabled=true;$('pause').disabled=false;$('stop').disabled=false;notify('Microphone active. Audio is sent to your configured transcription service in short chunks.');
+ }catch(e){notify('Microphone unavailable: '+e.message)}
+};
+$('pause').onclick=()=>{if(!recorder)return;if(!paused){recorder.pause();paused=true;clearInterval(clock);$('pause').textContent='Resume';$('recordLabel').textContent='Paused'}else{recorder.resume();paused=false;clock=setInterval(tick,1000);$('pause').textContent='Pause';$('recordLabel').textContent='Listening…'}};
+$('stop').onclick=async()=>{if(!recorder)return;recording=false;clearInterval(clock);recorder.stop();stream.getTracks().forEach(t=>t.stop());await chunkQueue;$('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('record').classList.remove('live');$('recordLabel').textContent='Capture stopped';$('pause').textContent='Pause';notify('Capture stopped. All queued audio segments have been processed.');autosave()};
+$('transcribeUpload').onclick=async()=>{const f=$('audioFile').files[0];if(!f)return alert('Choose an audio file first.');if(f.size>25*1024*1024)return alert('File exceeds 25 MB. Split or compress it before uploading.');const fd=new FormData();fd.append('audio',f);fd.append('languages',languages().join(','));fd.append('context',$('context').value);$('transcribeUpload').disabled=true;$('transcribeUpload').textContent='Transcribing…';try{const d=await api('/api/transcribe',fd);$('transcript').value+=($('transcript').value.trim()?'\n':'')+d.text;updateWords();autosave();notify('Audio transcription completed. Detected language: '+(d.languages||[]).map(x=>x.code).join(', '))}catch(e){alert(e.message)}finally{$('transcribeUpload').disabled=false;$('transcribeUpload').textContent='Transcribe uploaded file'}};
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function list(items){return items?.length?'<ul>'+items.map(x=>'<li>'+safe(typeof x==='string'?x:JSON.stringify(x))+'</li>').join('')+'</ul>':'<p class="muted">None identified.</p>'}
+$('analyse').onclick=async()=>{if($('transcript').value.trim().length<10)return alert('Add or transcribe a meeting transcript first.');$('analyse').disabled=true;$('analyse').textContent='Analysing…';try{analysis=await api('/api/analyse',{transcript:$('transcript').value,title:$('title').value,participants:$('participants').value,meetingDate:$('date').value,language:$('languages').value,context:$('context').value});actions=analysis.actions||[];renderAnalysis();renderActions();autosave();page('analysis')}catch(e){alert(e.message)}finally{$('analyse').disabled=false;$('analyse').textContent='Analyse meeting with AI →'}};
+function renderAnalysis(){const a=analysis;if(!a)return;$('analysisOutput').innerHTML=`<h3>Executive summary</h3><p>${safe(a.executive_summary)}</p><h3>Key discussion points</h3>${list(a.key_points)}<h3>Topics</h3>${(a.topics||[]).map(x=>`<div class="item"><span class="pill">${safe(x.importance)}</span><b>${safe(x.topic)}</b><p>${safe(x.summary)}</p></div>`).join('')}<h3>Decisions</h3>${(a.decisions||[]).map(x=>`<div class="item"><span class="pill">${safe(x.status)}</span><b>${safe(x.decision)}</b><p class="small muted">${safe(x.evidence)}</p></div>`).join('')||'<p>None identified.</p>'}<h3>Risks & dependencies</h3>${list(a.risks)}<h3>Questions to ask</h3>${list(a.suggested_questions)}<h3>Agreements requiring confirmation</h3>${list(a.agreements_to_confirm)}`}
+function renderActions(){if(!actions.length){$('actionOutput').innerHTML='<div class="empty">No action items extracted yet. Add actions manually.</div>';return}$('actionOutput').innerHTML=actions.map((a,i)=>`<div class="item" data-action="${i}"><div class="row between"><b>Action ${i+1}</b><span class="pill">${safe(a.status||'open')}</span></div><label for="action-task-${i}">Task</label><textarea id="action-task-${i}" data-field="task">${safe(a.task)}</textarea><div class="row"><div style="flex:1"><label for="action-owner-${i}">Owner</label><input id="action-owner-${i}" data-field="owner" value="${safe(a.owner)}"></div><div style="flex:1"><label for="action-deadline-${i}">Deadline / timeline</label><input id="action-deadline-${i}" data-field="deadline" value="${safe(a.deadline)}"></div></div><label for="action-status-${i}">Status</label><select id="action-status-${i}" data-field="status"><option ${a.status==='open'?'selected':''}>open</option><option ${a.status==='in progress'?'selected':''}>in progress</option><option ${a.status==='completed'?'selected':''}>completed</option><option ${a.status==='blocked'?'selected':''}>blocked</option><option ${a.status==='to confirm'?'selected':''}>to confirm</option></select><p class="small muted">Evidence: ${safe(a.evidence||'Not provided')}</p></div>`).join('');$('actionOutput').querySelectorAll('[data-action]').forEach(card=>card.querySelectorAll('[data-field]').forEach(el=>el.onchange=()=>{actions[Number(card.dataset.action)][el.dataset.field]=el.value;autosave()}))}
+$('addAction').onclick=()=>{actions.push({task:'New action',owner:'To confirm',deadline:'To confirm',status:'open',evidence:'Manually added'});renderActions()};
+function docHTML(){const m=meeting(),d=analysis||{},type=$('docType').value;let acts=actions.map((a,i)=>`<tr><td>${i+1}</td><td>${safe(a.task)}</td><td>${safe(a.owner)}</td><td>${safe(a.deadline)}</td><td>${safe(a.status)}</td></tr>`).join('');let decisions=(d.decisions||[]).map(x=>`<li>${safe(x.decision)} <i>(${safe(x.status)})</i></li>`).join('');return `<h1>${safe(type)}</h1><p><b>Meeting:</b> ${safe(m.title)}<br><b>Date:</b> ${safe(m.date||'Not specified')}<br><b>Type:</b> ${safe(m.type)}<br><b>Participants:</b> ${safe(m.participants||'Not specified')}<br><b>Prepared by:</b> ${safe($('preparedBy').value||'Not specified')}</p><h2>1. Purpose and scope</h2><p>${safe($('docObjective').value||'Not specified')}</p><p>${safe($('docNotes').value)}</p><h2>2. Executive summary</h2><p>${safe(d.executive_summary||'Analysis not yet completed.')}</p><h2>3. Discussion and key points</h2>${list(d.key_points)}<h2>4. Decisions and agreements</h2><ul>${decisions||'<li>To be confirmed by participants.</li>'}</ul><h2>5. Action register and timelines</h2><table><tr><th>#</th><th>Action</th><th>Owner</th><th>Deadline</th><th>Status</th></tr>${acts||'<tr><td colspan="5">No actions recorded.</td></tr>'}</table><h2>6. Milestones</h2>${list(d.milestones)}<h2>7. Risks and pending matters</h2>${list(d.risks)}<h2>8. Open questions</h2>${list(d.open_questions)}<h2>9. Next review</h2><p>${safe($('nextDate').value||'To be confirmed')}</p>${type.startsWith('Memorandum')?'<h2>10. Draft agreement terms — subject to legal review</h2><p>Parties, scope, consideration, obligations, effective date, termination, confidentiality, governing law, dispute resolution and authorised signatories must be completed and approved separately. This AI-generated draft is not an executed agreement.</p><h2>Signatures</h2><p>Party A: __________________ Date: __________</p><p>Party B: __________________ Date: __________</p>':'<h2>10. Review and approval</h2><p>Prepared minutes are subject to participant review and correction.</p><p>Chairperson: __________________ Date: __________</p><p>Approved by: __________________ Date: __________</p>'}<hr><p><b>Verification notice:</b> AI-assisted draft. Confirm all statements, names, decisions, owners, dates and legal terms before circulation or signature.</p>`}
+$('generateDoc').onclick=()=>{$('documentOutput').innerHTML=docHTML()};
+$('printDoc').onclick=()=>{if(!$('documentOutput').innerText.trim())$('generateDoc').click();let w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');w.document.write('<html><head><title>Meeting document</title><style>body{font:12pt Arial;margin:35px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:7px;text-align:left}h1{font-size:20pt}h2{font-size:14pt;margin-top:22px}</style></head><body>'+ $('documentOutput').innerHTML+'</body></html>');w.document.close();w.print()};
+$('downloadDoc').onclick=()=>{const html='<html><head><meta charset="utf-8"></head><body>'+ $('documentOutput').innerHTML+'</body></html>';const blob=new Blob([html],{type:'application/msword'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Meeting-document.doc';a.click();URL.revokeObjectURL(a.href)};
+function getHistory(){try{return JSON.parse(localStorage.getItem('meetingAssistantHistory')||'[]')}catch{return []}}
+function autosave(){const m=meeting();let h=getHistory().filter(x=>x.id!==m.id);h.unshift(m);localStorage.setItem('meetingAssistantHistory',JSON.stringify(h.slice(0,50)))}
+$('saveMeeting').onclick=()=>{autosave();alert('Meeting saved in this browser.')};
+function refreshHistory(){const h=getHistory();$('historyList').innerHTML=h.length?h.map(m=>`<div class="item"><b>${safe(m.title)}</b><p class="small muted">${safe(m.date)} · ${safe(m.type)}</p><div class="row"><button data-load="${m.id}">Open</button><button class="danger" data-delete="${m.id}">Delete</button></div></div>`).join(''):'<div class="empty">No saved meetings yet.</div>';document.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>loadMeeting(b.dataset.load));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{localStorage.setItem('meetingAssistantHistory',JSON.stringify(getHistory().filter(x=>x.id!==b.dataset.delete)));refreshHistory()})}
+function loadMeeting(id){let m=getHistory().find(x=>x.id===id);if(!m)return;currentId=m.id;$('title').value=m.title;$('date').value=m.date;$('type').value=m.type;$('participants').value=m.participants;$('languages').value=m.languages;$('context').value=m.context;$('transcript').value=m.transcript;analysis=m.analysis;actions=m.actions||[];updateWords();renderAnalysis();renderActions();page('meeting')}
+$('refreshHistory').onclick=refreshHistory;
+$('newMeeting').onclick=()=>{if(recording&&recorder) $('stop').click();currentId=null;['title','participants','context','transcript','docObjective','docNotes','preparedBy','nextDate'].forEach(id=>$(id).value='');$('date').value=new Date().toISOString().slice(0,10);$('type').selectedIndex=0;analysis=null;actions=[];updateWords();page('meeting')};
+$('date').value=new Date().toISOString().slice(0,10);
+refreshHistory();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);let currentUser=null;let installPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('installApp').classList.remove('hidden')});
+$('installApp').onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();installPrompt=null;$('installApp').classList.add('hidden')};
+window.addEventListener('appinstalled',()=>{$('installApp').classList.add('hidden')});
+const roles=[['viewer','Viewer'],['editor','Editor'],['enhanced_editor','Enhanced Editor'],['full_access','Full Access']];
+function msg(t,isError=true){$('authMessage').textContent=t;$('authMessage').style.color=isError?'#a42a37':'#16845b'}
+async function call(url,body){const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+function authView(mode){$('loginForm').classList.toggle('hidden',mode!=='login');$('signupForm').classList.toggle('hidden',mode!=='signup');$('codeLoginForm').classList.toggle('hidden',mode!=='code');$('showLogin').classList.toggle('primary',mode==='login');$('showSignup').classList.toggle('primary',mode==='signup');$('showCodeLogin').classList.toggle('hidden',mode==='code');msg('')}
+$('showLogin').onclick=()=>authView('login');$('showSignup').onclick=()=>authView('signup');$('showCodeLogin').onclick=()=>authView('code');
+$('codeLoginForm').onsubmit=async e=>{e.preventDefault();try{const d=await call('/api/auth/login-code',{code:$('temporaryCode').value});await enter(d.user,false,false)}catch(err){msg(err.message)}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();try{const d=await call('/api/auth/login',{email:$('loginEmail').value,password:$('loginPassword').value});await enter(d.user,d.isOwner,d.quickAccess)}catch(err){msg(err.message)}};
+$('ownerPasswordForm').onsubmit=async e=>{e.preventDefault();const next=$('ownerNewPassword').value;if(next!==$('ownerConfirmPassword').value){$('ownerPasswordMessage').textContent='The new passwords do not match.';$('ownerPasswordMessage').style.color='#a42a37';return}try{const d=await call('/api/auth/change-password',{currentPassword:$('ownerCurrentPassword').value,newPassword:next});$('ownerPasswordForm').reset();$('ownerPasswordMessage').textContent=d.message;$('ownerPasswordMessage').style.color='#16845b'}catch(error){$('ownerPasswordMessage').textContent=error.message;$('ownerPasswordMessage').style.color='#a42a37'}};
+$('signupForm').onsubmit=async e=>{e.preventDefault();if($('signupPassword').value!==$('signupConfirm').value)return msg('Passwords do not match.');try{const d=await call('/api/auth/signup',{name:$('signupName').value,email:$('signupEmail').value,password:$('signupPassword').value});msg(d.message,false);$('signupForm').reset()}catch(err){msg(err.message)}};
+async function enter(user,isOwner,hasQuickAccess){currentUser=user;$('authGate').classList.add('hidden');document.querySelector('.wrap').style.display='block';$('headerLogout').classList.remove('hidden');$('headerLogout').onclick=async()=>{await call('/api/auth/logout',{});location.reload()};
+ if(user.temporary){$('apiStatus').textContent='Temporary access · expires '+new Date(user.expiresAt).toLocaleTimeString();document.querySelectorAll('#ownerNav,#quickNav').forEach(x=>x.classList.add('hidden'));}const nav=$('ownerNav'),quick=$('quickNav');nav.classList.toggle('hidden',!isOwner);quick.classList.toggle('hidden',!hasQuickAccess);nav.onclick=()=>{document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-owner').classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b===nav));loadOwner()};quick.onclick=()=>{if(!hasQuickAccess)return;document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-quick').classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b===quick))};
+ const viewer=user.role==='viewer';['record','transcribeUpload','analyse','addAction','generateDoc','saveMeeting'].forEach(id=>{if($(id))$(id).disabled=viewer});
+ if(viewer){document.querySelectorAll('.wrap input,.wrap textarea,.wrap select').forEach(el=>el.disabled=true);$('recordInfo').textContent='Viewer access is read-only. Ask Ashish Kochhar for Editor access to capture or analyse meetings.'}
+ if(['enhanced_editor','full_access'].includes(user.role)||isOwner)addThemeTools();
+}
+function addThemeTools(){if($('themeTools'))return;const box=document.createElement('div');box.id='themeTools';box.className='owner-tools';box.innerHTML='<b>Workspace appearance</b><p class="small muted">Enhanced Editor theme customization (saved in this browser).</p><label for="themeColour">Accent colour</label><input id="themeColour" type="color" value="#3156c9"><button id="saveTheme">Apply theme</button>';$('page-meeting').append(box);$('saveTheme').onclick=()=>{document.documentElement.style.setProperty('--blue',$('themeColour').value);localStorage.setItem('iassistTheme',$('themeColour').value)};const c=localStorage.getItem('iassistTheme');if(c){document.documentElement.style.setProperty('--blue',c);$('themeColour').value=c}}
+async function loadOwner(){try{const [p,u,q,t]=await Promise.all([call('/api/owner/pending'),call('/api/owner/users'),call('/api/owner/quick-access'),call('/api/owner/temporary-codes')]);$('pendingUsers').innerHTML=p.requests.length?p.requests.map(x=>`<div class="item"><b>${esc(x.name)}</b><p class="small">${esc(x.email)} · ${esc(x.created_at)}</p><div class="row"><select id="role-${x.id}" aria-label="Access level for ${esc(x.name)}">${roles.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('')}</select><button class="primary" data-approve="${x.id}">Approve</button><button class="danger" data-deny="${x.id}">Deny</button></div></div>`).join(''):'<div class="empty">No pending requests.</div>';
+ $('approvedUsers').innerHTML=u.users.length?u.users.map(x=>`<div class="item"><b>${esc(x.name)}</b><p class="small">${esc(x.email)}</p><div class="row"><select data-role-user="${x.id}" aria-label="Access level for ${esc(x.name)}">${roles.map(r=>`<option value="${r[0]}" ${r[0]===x.role?'selected':''}>${r[1]}</option>`).join('')}</select><button data-save-role="${x.id}">Save access</button></div></div>`).join(''):'<div class="empty">No approved users yet.</div>';
+ document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=async()=>{try{const d=await call('/api/owner/approve',{userId:Number(b.dataset.approve),role:$('role-'+b.dataset.approve).value});if(!d.emailSent)alert('User approved, but their confirmation email could not be sent. Check SMTP configuration.');loadOwner()}catch(e){alert(e.message)}});
+ document.querySelectorAll('[data-deny]').forEach(b=>b.onclick=async()=>{if(confirm('Deny and remove this pending registration?')){try{await call('/api/owner/deny',{userId:Number(b.dataset.deny)});loadOwner()}catch(e){alert(e.message)}}});
+ document.querySelectorAll('[data-save-role]').forEach(b=>b.onclick=async()=>{try{await call('/api/owner/role',{userId:Number(b.dataset.saveRole),role:document.querySelector(`[data-role-user="${b.dataset.saveRole}"]`).value});alert('Access level updated.')}catch(e){alert(e.message)}});
+ $('quickAccessUsers').innerHTML=q.users.length?q.users.map(x=>`<div class="item"><b>${esc(x.name)}</b><p class="small muted">${esc(x.email)}</p><button data-quick-grant="${x.id}" data-granted="${x.has_access}">${x.has_access?'Revoke AK Quick Answer access':'Grant AK Quick Answer access'}</button></div>`).join(''):'<div class="empty">No approved users are available to invite.</div>';
+ document.querySelectorAll('[data-quick-grant]').forEach(b=>b.onclick=async()=>{try{const grant=b.dataset.granted!=='1';await call('/api/owner/quick-access',{userId:Number(b.dataset.quickGrant),grant});loadOwner()}catch(e){alert(e.message)}});
+ $('tempCodesList').innerHTML=t.codes.length?t.codes.map(x=>`<div class="item"><b>${esc(x.status)}</b><p class="small muted">${esc(x.role)} · expires ${new Date(x.expires_at).toLocaleString()}</p></div>`).join(''):'<div class="empty">No temporary codes have been issued.</div>';
+ }catch(e){$('pendingUsers').textContent=e.message}}
+$('generateTempCode').onclick=async()=>{try{const d=await call('/api/owner/temporary-codes',{hours:Number($('tempHours').value),role:$('tempRole').value});$('newTempCode').classList.remove('hidden');$('newTempCode').innerHTML='<b>New one-time code</b><div style="font-size:22px;font-weight:800;letter-spacing:2px;margin:8px 0">'+esc(d.code)+'</div><p>Valid until '+new Date(d.expiresAt).toLocaleString()+'. Copy it now; it cannot be retrieved again.</p><button id="copyTempCode">Copy code</button>'; $('copyTempCode').onclick=()=>navigator.clipboard?.writeText(d.code);loadOwner()}catch(e){alert(e.message)}};
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+(async()=>{const theme=localStorage.getItem('iassistTheme');if(theme)document.documentElement.style.setProperty('--blue',theme);try{const d=await call('/api/auth/me');if(d.authenticated)await enter(d.user,d.isOwner,d.quickAccess);else $('authGate').classList.remove('hidden')}catch(e){$('authGate').classList.remove('hidden');msg('Unable to verify your session. Please refresh.')};if(new URLSearchParams(location.search).has('owner')&&currentUser?.email==='ashishkochhar@hotmail.com')$('ownerNav').click()})();
+})();
+</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);let recognition=null,listening=false,lastAnswer='';
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ function setState(t){$('quickStatus').textContent=t}
+ function stopListening(){listening=false;try{recognition&&recognition.stop()}catch{};$('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';if($('quickStatus').textContent==='Listening for a question…')setState('Listening stopped')}
+ async function askQuestion(question){question=String(question||'').trim();if(question.length<3)return alert('Please capture or type the question first.');$('quickQuestion').value=question;$('quickAsk').disabled=true;$('quickResearchState').textContent='Researching…';setState('Researching the question…');$('quickAnswer').textContent='Searching current sources and preparing a concise reply…';$('quickSources').innerHTML='';try{const r=await fetch('/api/quick-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});const d=await r.json();if(!r.ok)throw Error(d.error||'Research failed');lastAnswer=d.answer;$('quickAnswer').textContent=d.answer;$('quickRepeat').disabled=false;$('quickResearchState').textContent='Answer ready';setState('Answer ready — check the wording before replying');$('quickSources').innerHTML=d.citations?.length?'<p><b>Sources</b></p>'+d.citations.map(c=>`<p><a href="${safeUrl(c.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.title)}</a></p>`).join(''):'<p>No source links were returned. Verify important facts independently.</p>';if($('quickSpeak').checked)speak(d.answer)}catch(e){$('quickAnswer').textContent=e.message;$('quickResearchState').textContent='Error';setState('Could not prepare an answer')}finally{$('quickAsk').disabled=false}}
+ function speak(t){if(!('speechSynthesis'in window))return alert('Text-to-speech is not supported in this browser.');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.08;speechSynthesis.speak(u)}
+ function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function safeUrl(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch{return '#'}}
+ $('quickStart').onclick=()=>{if(!SpeechRecognition){setState('Speech recognition is unavailable here. Type the question below instead.');return}try{recognition=new SpeechRecognition();recognition.continuous=true;recognition.interimResults=true;recognition.lang=$('quickLanguage').value;recognition.onstart=()=>{listening=true;$('quickStart').disabled=true;$('quickStop').disabled=false;$('quickMicState').textContent='● Microphone live';setState('Listening for a question…')};recognition.onresult=e=>{let interim='',finalText='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t+' ';else interim+=t}if(finalText.trim()){const q=finalText.trim();$('quickQuestion').value=q;askQuestion(q)}else if(interim)$('quickQuestion').placeholder='Hearing: '+interim};recognition.onerror=e=>{setState('Microphone/speech error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed')stopListening()};recognition.onend=()=>{if(listening){try{recognition.start()}catch{stopListening()}}else $('quickMicState').textContent='Microphone off'};recognition.start()}catch(e){setState('Could not start microphone: '+e.message)}};
+ $('quickStop').onclick=stopListening;$('quickAsk').onclick=()=>askQuestion($('quickQuestion').value);$('quickRepeat').onclick=()=>lastAnswer&&speak(lastAnswer);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)stopListening()});window.addEventListener('beforeunload',()=>{if(listening)stopListening()});
+})();
+</script>
+</body></html>
