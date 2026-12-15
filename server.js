@@ -40,7 +40,7 @@ function configuredGeminiModel(value) {
   const model = String(value || '').trim();
   return !model || model === 'gemini-2.5-flash' || model === 'models/gemini-2.5-flash'
     ? 'gemini-3.5-flash-lite'
-    : model.replace(/^models\\//, '');
+    : (model.startsWith('models/') ? model.slice(7) : model);
 }
 const ANALYSIS_MODEL = configuredGeminiModel(process.env.GEMINI_ANALYSIS_MODEL);
 const QUICK_ANSWER_MODEL = configuredGeminiModel(process.env.GEMINI_QUICK_MODEL);
