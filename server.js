@@ -465,6 +465,29 @@ app.post('/api/transcribe', requireAuth, requireEditor, requireKey, upload.singl
     res.status(err.status && err.status>=400 && err.status<600 ? err.status : 500).json(failure);
   }
 });
+app.post('/api/live-coach', requireAuth, requireEditor, requireKey, async (req,res)=>{
+  try {
+    const transcript=String(req.body?.transcript||'').slice(-12000);
+    const context=String(req.body?.context||'').slice(0,2000);
+    const title=String(req.body?.title||'Live meeting').slice(0,200);
+    if(transcript.trim().length<60) return res.status(400).json({error:'Keep listening until more discussion has been captured.'});
+    const prompt=`You are iAssist by AK, a discreet live meeting copilot. Review only the recent meeting transcript and context. Do not interrupt or pretend suggestions are agreed decisions. Return ONLY valid JSON: {"discussion_summary":"one concise sentence","suggestions":["up to 3 concise useful prompts the meeting chair can use now"],"questions":["up to 3 specific open questions that would clarify decisions, risks, owners, dates, scope or next steps"],"possible_actions":["up to 3 potential action items, clearly marked as unconfirmed"]}. Avoid generic filler. Do not repeat questions already answered. Do not invent facts, names, owners, dates or commitments. If discussion is casual or insufficient, say so briefly and return empty arrays. Context: ${context||'Not provided'}\nMeeting: ${title}\nRECENT TRANSCRIPT:\n${transcript}`;
+    const result=await geminiGenerate({model:ANALYSIS_MODEL,contents:[{role:'user',parts:[{text:prompt}]}],config:{temperature:0.2,maxOutputTokens:900,responseMimeType:'application/json'}});
+    let parsed;
+    try { parsed=JSON.parse(result.text.replace(/^```(?:json)?\s*|\s*```$/g,'')); }
+    catch { throw new Error('Gemini returned an unreadable live-coaching response.'); }
+    res.json({
+      discussion_summary:String(parsed.discussion_summary||''),
+      suggestions:Array.isArray(parsed.suggestions)?parsed.suggestions.slice(0,3):[],
+      questions:Array.isArray(parsed.questions)?parsed.questions.slice(0,3):[],
+      possible_actions:Array.isArray(parsed.possible_actions)?parsed.possible_actions.slice(0,3):[]
+    });
+  } catch(err) {
+    const failure=geminiError(err,'Live meeting suggestions failed.');
+    res.status(err.status&&err.status>=400&&err.status<600?err.status:500).json(failure);
+  }
+});
+
 app.post('/api/analyse', requireAuth, requireEditor, requireKey, async (req,res)=>{
   try {
     const {transcript,title,participants,meetingDate,language,context}=req.body||{};
