@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: iassist-by-ak
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: iassist-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OWNER_EMAIL
+        value: ashishkochhar@hotmail.com
+      - key: OWNER_NAME
+        value: Ashish Kochhar
+      - key: OWNER_PASSWORD
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DB_FILE
+        value: /var/data/iassist.sqlite
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_ANALYSIS_MODEL
+        value: gpt-6.3-astra
+      - key: OPENAI_QUICK_MODEL
+        value: gpt-6.3-astra
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

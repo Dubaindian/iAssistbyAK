@@ -1,0 +1,12 @@
+iAssist by AK — PROPRIETARY SOFTWARE NOTICE
+
+Owner-designated rights holder: Ashish Kochhar
+Owner contact: ashishkochhar@hotmail.com
+
+© 2026 Ashish Kochhar. All rights reserved, subject to applicable law and any third-party licences.
+
+This repository includes a proprietary ownership and access notice. Access to the hosted service is intended to require prior approval or a temporary access code issued by the owner. No licence to use, copy, modify, distribute, sublicense, or commercially exploit the software is granted merely by obtaining a copy of this repository.
+
+IMPORTANT LEGAL LIMITATION: This notice is not a patent grant, patent application, trademark registration, copyright registration certificate, proof of authorship, or proof of chain of title. Registration and enforceability depend on applicable law, originality, inventorship/authorship, evidence, filing, examination, fees, and any third-party contributions or licences. Obtain qualified IP advice and file through the relevant official authority. Do not describe the app as patented or registered unless the relevant authority has granted/recorded it.
+
+Third-party dependencies and APIs remain subject to their respective licences and terms.
