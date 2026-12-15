@@ -20,7 +20,7 @@ A responsive, installable web app / PWA starter for meeting capture, audio trans
 - Owner-only approval dashboard; owner can approve/deny signups and assign Viewer, Editor, Enhanced Editor, or Full Access.
 - **AK Quick Answer** private portal: browser speech recognition, concise researched answers using Responses API web search, source links and spoken read-back. Owner-only by default; the owner can explicitly grant/revoke this separate permission for approved users.
 - Owner account reserved for `ashishkochhar@hotmail.com`; ordinary users cannot grant themselves owner status or change owner governance.
-- Live microphone capture using short audio segments, plus uploaded audio transcription (25 MB maximum per upload).
+- Live microphone capture using six-second audio segments with automatic retries, plus uploaded audio transcription (25 MB maximum per upload).
 - Language hints for multilingual/code-switched meetings.
 - AI analysis for summary, topics, decisions, action items, milestones, risks, open questions, and suggested questions.
 - Editable action register, MoM / draft MOA generation, print-to-PDF, and Word-compatible export.
@@ -39,6 +39,10 @@ Requirements: Node.js 20+ and npm.
 7. Open `http://localhost:3000`. Sign in with `OWNER_EMAIL` and the `OWNER_PASSWORD` you configured.
 
 Example session-secret command (macOS/Linux): `openssl rand -hex 32`. On Windows PowerShell, use `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')`.
+
+## Deploy to Vercel
+
+See [VERCEL-DEPLOYMENT.md](VERCEL-DEPLOYMENT.md) for the serverless Express entry point, rewrite configuration, required Turso/OpenAI environment variables, and post-deploy verification.
 
 ## Publish from GitHub using Render
 
@@ -83,10 +87,10 @@ The owner account is created the first time the service starts against an empty 
 This is a testable starter, not a fully hardened enterprise product. In particular:
 
 - Meeting content/history is stored in each browser's local storage and does not sync between devices or users. Account records and server-side sessions are stored in Turso.
-- The default Express session store is in-memory; sessions can be lost when the server restarts. Use a persistent production session store before scaling or multi-instance deployment.
+- Server-side sessions are stored in Turso for the Vercel deployment. Verify database connectivity and session persistence after deployment.
 - Add rate limiting, CSRF protection, account recovery, audit logging, backup/restore, retention/deletion controls, encryption-at-rest strategy, and security testing before public commercial launch.
 - Configure HTTPS for public use; microphone access requires a secure context.
-- Live capture is incremental chunk upload, not full-duplex Realtime transcription.
+- Live capture is incremental six-second chunk upload with retries, not full-duplex Realtime transcription. Browser speech recognition and far-field/low-volume pickup vary by device and cannot be guaranteed.
 - AK Quick Answer uses browser SpeechRecognition where supported; availability, accuracy, latency and microphone distance performance vary. Speech recognition may rely on browser/cloud services. Distant speech cannot be guaranteed; use a close or external microphone for best results. The portal stops listening when the page is hidden and requires a visible, user-initiated session.
 - Upload limit is 25 MB per audio file. Speaker diarization is not enabled.
 - Word export is Word-compatible HTML with a `.doc` extension, not a true `.docx` file. PDF is generated through the browser print dialog.
