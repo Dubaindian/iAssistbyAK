@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/svg+xml" href="/iassist-logo.svg">
+<link rel="icon" type="image/svg+xml" href="/iassist-logo.svg"><link rel="apple-touch-icon" href="/iassist-app-icon.png">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#172554"><link rel="manifest" href="/manifest.webmanifest">
 <title>iAssist by AK — AI Meeting Assistant</title>
@@ -37,7 +37,7 @@ body:has(#authGate:not(.hidden))::after{content:"";position:fixed;inset:0;z-inde
 .auth-card:before{content:"";position:absolute;inset:-2px auto auto 12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,#55d9ff,transparent);box-shadow:0 0 24px #16aaff}
 .auth-brand{justify-content:center;color:#f6fbff;font-size:clamp(25px,4vw,36px);letter-spacing:-.04em;text-shadow:0 0 18px #1c9dff77}
 .auth-logo{width:clamp(66px,11vw,92px);height:clamp(66px,11vw,92px);filter:drop-shadow(0 0 18px #168dff99)}
-.auth-card>p{text-align:center;color:#b9cde9!important;margin:12px 0 18px}
+.auth-card>p{text-align:center;color:#b9cde9!important;margin:12px 0 18px}.auth-card .muted{color:#b9cde9!important}
 .auth-card .notice{background:#0c2a4c;border:1px solid #1e6aa1;color:#c7e9ff;text-align:center}
 .auth-card label{color:#b8cbe6}
 .auth-card input{background:#06142c;color:#f4f9ff;border:1px solid #4775a7;border-radius:13px;padding:13px 14px}
@@ -64,6 +64,8 @@ body:has(#authGate:not(.hidden))::after{content:"";position:fixed;inset:0;z-inde
   <form id="loginForm"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required><button class="primary" style="width:100%;margin-top:16px">Sign in securely</button></form>
   <form id="codeLoginForm" class="hidden"><label for="temporaryCode">Temporary secret code</label><input id="temporaryCode" autocomplete="one-time-code" required minlength="8" maxlength="24" placeholder="Enter code provided by Ashish"><p class="small muted">Single-use code. Access expires automatically at the time set by the owner.</p><button class="primary" style="width:100%;margin-top:16px">Use temporary access</button></form>
   <button id="showCodeLogin" class="quiet" type="button">Have a temporary access code?</button>
+  <button id="installApp" class="quiet hidden" type="button">Install iAssist on this device</button>
+  <p class="small muted" style="text-align:center">On iPhone/iPad: open this page in Safari, tap Share, then Add to Home Screen.</p>
   <form id="signupForm" class="hidden"><label for="signupName">Full name</label><input id="signupName" required minlength="2"><label for="signupEmail">Email address</label><input id="signupEmail" type="email" required autocomplete="email"><label for="signupPassword">Create password (12+ characters)</label><input id="signupPassword" type="password" required minlength="12" autocomplete="new-password"><label for="signupConfirm">Confirm password</label><input id="signupConfirm" type="password" required minlength="12" autocomplete="new-password"><button class="primary" style="width:100%;margin-top:16px">Request access</button></form>
   <div id="authMessage" role="status" class="auth-error"></div>
   <div class="copyright">Developed and Reserved by Ashish Kochhar</div>
@@ -131,6 +133,7 @@ body:has(#authGate:not(.hidden))::after{content:"";position:fixed;inset:0;z-inde
 </section>
 <section id="page-owner" class="card page hidden">
  <div class="row between"><div><h2 style="margin:0">Owner access control</h2><p class="muted small">Only Ashish Kochhar can approve registrations and assign access levels.</p></div><span class="pill">OWNER ONLY</span></div>
+ <div class="owner-tools"><h3>Change your owner password</h3><p class="small muted">Choose a unique password with at least 12 characters. Other signed-in sessions will be logged out.</p><form id="ownerPasswordForm"><label for="ownerCurrentPassword">Current password</label><input id="ownerCurrentPassword" type="password" autocomplete="current-password" required><label for="ownerNewPassword">New password</label><input id="ownerNewPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><label for="ownerConfirmPassword">Confirm new password</label><input id="ownerConfirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="primary" type="submit" style="margin-top:12px">Update password</button><p id="ownerPasswordMessage" class="small" role="status" aria-live="polite"></p></form></div>
  <div class="owner-tools"><h3>Pending registration requests</h3><div id="pendingUsers" class="empty">Loading requests…</div></div>
  <div class="owner-tools"><h3>Approved users & access levels</h3><div id="approvedUsers" class="empty">Loading users…</div></div>
  <div class="owner-tools"><h3>Temporary access codes</h3><p class="small muted">Generate a random, single-use secret code. The recipient can redeem it once; access automatically expires. Maximum duration: 7 days. Share the code privately and only with the person you authorise.</p><div class="row"><div style="flex:1"><label for="tempHours">Duration (hours)</label><input id="tempHours" type="number" min="1" max="168" value="8"></div><div style="flex:1"><label for="tempRole">Temporary role</label><select id="tempRole"><option value="viewer">Viewer (read-only)</option><option value="editor">Editor</option></select></div></div><button id="generateTempCode" class="primary">Generate temporary secret code</button><div id="newTempCode" class="notice hidden" aria-live="polite"></div><div id="tempCodesList" class="empty">No temporary codes loaded.</div></div>
@@ -203,7 +206,10 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(
 </script>
 <script>
 (()=>{
-const $=id=>document.getElementById(id);let currentUser=null;
+const $=id=>document.getElementById(id);let currentUser=null;let installPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('installApp').classList.remove('hidden')});
+$('installApp').onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();installPrompt=null;$('installApp').classList.add('hidden')};
+window.addEventListener('appinstalled',()=>{$('installApp').classList.add('hidden')});
 const roles=[['viewer','Viewer'],['editor','Editor'],['enhanced_editor','Enhanced Editor'],['full_access','Full Access']];
 function msg(t,isError=true){$('authMessage').textContent=t;$('authMessage').style.color=isError?'#a42a37':'#16845b'}
 async function call(url,body){const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
@@ -211,6 +217,7 @@ function authView(mode){$('loginForm').classList.toggle('hidden',mode!=='login')
 $('showLogin').onclick=()=>authView('login');$('showSignup').onclick=()=>authView('signup');$('showCodeLogin').onclick=()=>authView('code');
 $('codeLoginForm').onsubmit=async e=>{e.preventDefault();try{const d=await call('/api/auth/login-code',{code:$('temporaryCode').value});await enter(d.user,false,false)}catch(err){msg(err.message)}};
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{const d=await call('/api/auth/login',{email:$('loginEmail').value,password:$('loginPassword').value});await enter(d.user,d.isOwner,d.quickAccess)}catch(err){msg(err.message)}};
+$('ownerPasswordForm').onsubmit=async e=>{e.preventDefault();const next=$('ownerNewPassword').value;if(next!==$('ownerConfirmPassword').value){$('ownerPasswordMessage').textContent='The new passwords do not match.';$('ownerPasswordMessage').style.color='#a42a37';return}try{const d=await call('/api/auth/change-password',{currentPassword:$('ownerCurrentPassword').value,newPassword:next});$('ownerPasswordForm').reset();$('ownerPasswordMessage').textContent=d.message;$('ownerPasswordMessage').style.color='#16845b'}catch(error){$('ownerPasswordMessage').textContent=error.message;$('ownerPasswordMessage').style.color='#a42a37'}};
 $('signupForm').onsubmit=async e=>{e.preventDefault();if($('signupPassword').value!==$('signupConfirm').value)return msg('Passwords do not match.');try{const d=await call('/api/auth/signup',{name:$('signupName').value,email:$('signupEmail').value,password:$('signupPassword').value});msg(d.message,false);$('signupForm').reset()}catch(err){msg(err.message)}};
 async function enter(user,isOwner,hasQuickAccess){currentUser=user;$('authGate').classList.add('hidden');document.querySelector('.wrap').style.display='block';$('headerLogout').classList.remove('hidden');$('headerLogout').onclick=async()=>{await call('/api/auth/logout',{});location.reload()};
  if(user.temporary){$('apiStatus').textContent='Temporary access · expires '+new Date(user.expiresAt).toLocaleTimeString();document.querySelectorAll('#ownerNav,#quickNav').forEach(x=>x.classList.add('hidden'));}const nav=$('ownerNav'),quick=$('quickNav');nav.classList.toggle('hidden',!isOwner);quick.classList.toggle('hidden',!hasQuickAccess);nav.onclick=()=>{document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-owner').classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b===nav));loadOwner()};quick.onclick=()=>{if(!hasQuickAccess)return;document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$('page-quick').classList.remove('hidden');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b===quick))};

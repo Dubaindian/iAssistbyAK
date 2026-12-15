@@ -246,6 +246,27 @@ app.post('/api/auth/login', asyncRoute(async (req, res) => {
   const quickAccess = isOwner || Boolean(await get('SELECT user_id FROM quick_portal_access WHERE user_id=?', [row.id]));
   res.json({ user: safeUser(row), isOwner, quickAccess });
 }));
+app.post('/api/auth/change-password', requireAuth, requireOwner, asyncRoute(async (req, res) => {
+  const currentPassword = String(req.body.currentPassword || '');
+  const newPassword = String(req.body.newPassword || '');
+  if (newPassword.length < 12 || newPassword.length > 256) {
+    return res.status(400).json({ error: 'New password must be between 12 and 256 characters.' });
+  }
+  const owner = await get('SELECT id,password_hash FROM users WHERE id=? AND email=? AND role=?', [req.user.id, OWNER_EMAIL, 'owner']);
+  if (!owner || !(await bcrypt.compare(currentPassword, owner.password_hash))) {
+    return res.status(401).json({ error: 'Current password is incorrect.' });
+  }
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  await run('UPDATE users SET password_hash=? WHERE id=? AND email=?', [passwordHash, owner.id, OWNER_EMAIL]);
+  await run('DELETE FROM sessions WHERE sid<>?', [req.sessionID]);
+  await new Promise((resolve, reject) => req.session.regenerate((error) => {
+    if (error) return reject(error);
+    req.session.user = { id: owner.id };
+    req.session.save((saveError) => saveError ? reject(saveError) : resolve());
+  }));
+  res.json({ ok: true, message: 'Password updated. Other signed-in sessions have been signed out.' });
+}));
+
 app.post('/api/auth/login-code', asyncRoute(async (req,res) => {
   const code = String(req.body.code || '').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
   if (code.length < 8 || code.length > 24) return res.status(400).json({ error: 'Enter the temporary access code supplied by the owner.' });
