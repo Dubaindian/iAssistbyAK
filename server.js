@@ -48,13 +48,9 @@ const quickAnswerHits = new Map();
 const ROLES = ['viewer', 'editor', 'enhanced_editor', 'full_access'];
 const ROLE_LABELS = { viewer: 'Viewer', editor: 'Editor', enhanced_editor: 'Enhanced Editor', full_access: 'Full Access' };
 
-const dbReady = (async () => {
-  if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
-    throw new Error('Turso is not configured. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
-  }
-  if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
-    throw new Error('SESSION_SECRET must contain at least 32 characters.');
-  }
+async function initializeDatabase() {
+  if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) throw new Error('Turso is not configured. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
+  if (!SESSION_SECRET || SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET must contain at least 32 characters.');
   await db.execute(`CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'viewer', status TEXT NOT NULL DEFAULT 'pending',
@@ -78,19 +74,36 @@ const dbReady = (async () => {
     sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expires_at INTEGER NOT NULL
   )`);
   await db.execute('CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at)');
-
   const owner = await get('SELECT id FROM users WHERE email = ?', [OWNER_EMAIL]);
   if (!owner) {
-    if (!process.env.OWNER_PASSWORD || process.env.OWNER_PASSWORD.length < 12) {
-      throw new Error('OWNER_PASSWORD (at least 12 characters) is required to create the owner account.');
-    }
+    if (!process.env.OWNER_PASSWORD || process.env.OWNER_PASSWORD.length < 12) throw new Error('OWNER_PASSWORD (at least 12 characters) is required to create the owner account.');
     const hash = await bcrypt.hash(process.env.OWNER_PASSWORD, 12);
     await run('INSERT INTO users(name,email,password_hash,role,status,approved_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)', [OWNER_NAME, OWNER_EMAIL, hash, 'owner', 'approved']);
   } else {
     await run("UPDATE users SET role='owner', status='approved' WHERE email=?", [OWNER_EMAIL]);
   }
-})();
-dbReady.catch((error) => console.error('Database initialization failed:', error.message));
+}
+let dbReady = null;
+async function ensureDatabaseReady() {
+  if (!dbReady) {
+    dbReady = (async () => {
+      let lastError;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try { await initializeDatabase(); return true; }
+        catch (error) {
+          lastError = error;
+          const message = String(error?.message || '');
+          const transient = /fetch failed|timeout|timed out|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|socket/i.test(message);
+          if (!transient || attempt === 3) break;
+          await new Promise(resolve => setTimeout(resolve, attempt * 600));
+        }
+      }
+      throw lastError;
+    })();
+  }
+  try { await initializeDatabase(); return true; }
+  catch (error) { dbReady = null; throw error; }
+}
 
 class TursoSessionStore extends session.Store {
   get(sid, callback) {
@@ -163,7 +176,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Keep health reporting available even when the database is misconfigured.
 app.get('/api/health', async (req, res) => {
   try {
-    await dbReady;
+    await ensureDatabaseReady();
     await get('SELECT 1 AS ready');
     return res.json({
       ok: true, server: 'online', database: 'connected',
@@ -182,7 +195,7 @@ app.get('/api/health', async (req, res) => {
 
 app.use(async (req, res, next) => {
   try {
-    await dbReady;
+    await ensureDatabaseReady();
     next();
   } catch (error) {
     res.status(503).json({ error: 'The database is temporarily unavailable.' });
