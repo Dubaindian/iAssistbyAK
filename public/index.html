@@ -275,17 +275,77 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 </script>
 <script>
 (()=>{
- const $=id=>document.getElementById(id);let recognition=null,listening=false,lastAnswer='';
+ const $=id=>document.getElementById(id);
+ let recognition=null, listening=false, shouldListen=false, lastAnswer='', pendingSpeech='', flushTimer=null, lastSubmitted='', requestInFlight=false;
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  function setState(t){$('quickStatus').textContent=t}
- function stopListening(){listening=false;try{recognition&&recognition.stop()}catch{};$('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';if($('quickStatus').textContent==='Listening for a question…')setState('Listening stopped')}
- async function askQuestion(question){question=String(question||'').trim();if(question.length<3)return alert('Please capture or type the question first.');$('quickQuestion').value=question;$('quickAsk').disabled=true;$('quickResearchState').textContent='Researching…';setState('Researching the question…');$('quickAnswer').textContent='Searching current sources and preparing a concise reply…';$('quickSources').innerHTML='';try{const r=await fetch('/api/quick-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});const d=await r.json();if(!r.ok)throw Error(d.error||'Research failed');lastAnswer=d.answer;$('quickAnswer').textContent=d.answer;$('quickRepeat').disabled=false;$('quickResearchState').textContent='Answer ready';setState('Answer ready — check the wording before replying');$('quickSources').innerHTML=d.citations?.length?'<p><b>Sources</b></p>'+d.citations.map(c=>`<p><a href="${safeUrl(c.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.title)}</a></p>`).join(''):'<p>No source links were returned. Verify important facts independently.</p>';if($('quickSpeak').checked)speak(d.answer)}catch(e){$('quickAnswer').textContent=e.message;$('quickResearchState').textContent='Error';setState('Could not prepare an answer')}finally{$('quickAsk').disabled=false}}
- function speak(t){if(!('speechSynthesis'in window))return alert('Text-to-speech is not supported in this browser.');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.08;speechSynthesis.speak(u)}
+ function stopListening(){shouldListen=false;listening=false;clearTimeout(flushTimer);try{recognition&&recognition.stop()}catch{};$('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';if($('quickStatus').textContent==='Listening for a question…')setState('Listening stopped')}
+ function isLikelyQuestion(text){
+  const t=text.trim().toLowerCase().replace(/[.!]+$/,'');
+  if(t.length<12)return false;
+  return /\?$/.test(t) || /^(who|what|when|where|why|how|which|whose|whom|can|could|would|will|is|are|am|do|does|did|has|have|had|should|may|might|shall)\b/.test(t) ||
+    /\b(can you explain|could you explain|tell me whether|do you know|is it true|what do you think|any idea whether)\b/.test(t);
+ }
+ async function askQuestion(question,automatic=false){
+  question=String(question||'').trim().replace(/\s+/g,' ');
+  if(question.length<3||requestInFlight)return;
+  const normalized=question.toLowerCase().replace(/[^a-z0-9\s]/g,'').trim();
+  if(automatic&&normalized===lastSubmitted)return;
+  if(automatic&&!isLikelyQuestion(question)){setState('Listening — waiting for a complete question…');return}
+  lastSubmitted=normalized;requestInFlight=true;$('quickQuestion').value=question;$('quickAsk').disabled=true;$('quickResearchState').textContent='Researching…';setState('Researching the question…');$('quickAnswer').textContent='Searching current sources and preparing a concise reply…';$('quickSources').innerHTML='';
+  try{
+   const r=await fetch('/api/quick-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
+   const d=await r.json();if(!r.ok)throw Error(d.error||'Research failed');
+   lastAnswer=d.answer;$('quickAnswer').textContent=d.answer;$('quickRepeat').disabled=false;$('quickResearchState').textContent='Answer ready';setState('Answer ready — check the wording before replying');
+   $('quickSources').innerHTML=d.citations?.length?'<p><b>Sources</b></p>'+d.citations.map(c=>'<p><a href="'+safeUrl(c.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(c.title)+'</a></p>').join(''):'<p>No source links were returned. Verify important facts independently.</p>';
+   if($('quickSpeak').checked)speak(d.answer);
+  }catch(e){$('quickAnswer').textContent=e.message;$('quickResearchState').textContent='Error';setState('Could not prepare an answer: '+e.message)}
+  finally{requestInFlight=false;$('quickAsk').disabled=false}
+ }
+ function speak(t){
+  if(!('speechSynthesis'in window))return;
+  speechSynthesis.cancel();
+  // Pause recognition during read-back to reduce the microphone hearing its own speaker output.
+  const resumeAfterSpeech=shouldListen;
+  if(resumeAfterSpeech&&recognition){listening=false;try{recognition.stop()}catch{}}
+  const u=new SpeechSynthesisUtterance(t);u.rate=1.06;
+  u.onend=()=>{if(resumeAfterSpeech&&shouldListen&&recognition){try{recognition.start()}catch{}}};
+  speechSynthesis.speak(u);
+ }
  function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function safeUrl(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch{return '#'}}
- $('quickStart').onclick=()=>{if(!SpeechRecognition){setState('Speech recognition is unavailable here. Type the question below instead.');return}try{recognition=new SpeechRecognition();recognition.continuous=true;recognition.interimResults=true;recognition.lang=$('quickLanguage').value;recognition.onstart=()=>{listening=true;$('quickStart').disabled=true;$('quickStop').disabled=false;$('quickMicState').textContent='● Microphone live';setState('Listening for a question…')};recognition.onresult=e=>{let interim='',finalText='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t+' ';else interim+=t}if(finalText.trim()){const q=finalText.trim();$('quickQuestion').value=q;askQuestion(q)}else if(interim)$('quickQuestion').placeholder='Hearing: '+interim};recognition.onerror=e=>{setState('Microphone/speech error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed')stopListening()};recognition.onend=()=>{if(listening){try{recognition.start()}catch{stopListening()}}else $('quickMicState').textContent='Microphone off'};recognition.start()}catch(e){setState('Could not start microphone: '+e.message)}};
- $('quickStop').onclick=stopListening;$('quickAsk').onclick=()=>askQuestion($('quickQuestion').value);$('quickRepeat').onclick=()=>lastAnswer&&speak(lastAnswer);
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)stopListening()});window.addEventListener('beforeunload',()=>{if(listening)stopListening()});
+ function flushSpeech(){
+  clearTimeout(flushTimer);
+  const phrase=pendingSpeech.trim();pendingSpeech='';
+  if(!phrase)return;
+  $('quickQuestion').value=phrase;
+  if(isLikelyQuestion(phrase))askQuestion(phrase,true);
+  else setState('Listening — speech captured; waiting for a complete question…');
+ }
+ function startRecognition(){
+  if(!SpeechRecognition){setState('Speech recognition is unavailable in this browser. Type the question below instead.');return}
+  recognition=new SpeechRecognition();recognition.continuous=true;recognition.interimResults=true;recognition.lang=$('quickLanguage').value;
+  recognition.onstart=()=>{listening=true;$('quickStart').disabled=true;$('quickStop').disabled=false;$('quickMicState').textContent='● Microphone live';setState('Listening for a question…')};
+  recognition.onresult=e=>{
+   let interim='';
+   for(let i=e.resultIndex;i<e.results.length;i++){
+    const t=e.results[i][0].transcript.trim();
+    if(e.results[i].isFinal&&t){pendingSpeech+=(pendingSpeech?' ':'')+t;clearTimeout(flushTimer);flushTimer=setTimeout(flushSpeech,1100)}
+    else if(t)interim+=t;
+   }
+   if(interim)$('quickQuestion').placeholder='Hearing: '+interim;
+   if(pendingSpeech)$('quickQuestion').value=pendingSpeech+(interim?' '+interim:'');
+  };
+  recognition.onerror=e=>{setState('Microphone/speech error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed')stopListening()};
+  recognition.onend=()=>{listening=false;if(shouldListen){setTimeout(()=>{if(shouldListen){try{recognition.start()}catch{setState('Listening paused. Press Start listening to resume.');shouldListen=false;stopListening()}}},350)}else $('quickMicState').textContent='Microphone off'};
+  recognition.start();
+ }
+ $('quickStart').onclick=()=>{if(shouldListen)return;shouldListen=true;pendingSpeech='';lastSubmitted='';try{startRecognition()}catch(e){shouldListen=false;setState('Could not start microphone: '+e.message)}};
+ $('quickStop').onclick=stopListening;
+ $('quickAsk').onclick=()=>askQuestion($('quickQuestion').value,false);
+ $('quickRepeat').onclick=()=>lastAnswer&&speak(lastAnswer);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&shouldListen)stopListening()});
+ window.addEventListener('beforeunload',()=>{shouldListen=false;if(listening)stopListening()});
 })();
 </script>
 </body></html>
