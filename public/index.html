@@ -115,7 +115,10 @@ body:has(#authGate:not(.hidden))::after{background:radial-gradient(ellipse at 76
 <section id="page-capture" class="card page hidden">
  <div class="row between"><div><h2 style="margin:0">Capture & transcript</h2><p class="muted small">Live microphone capture or upload an existing recording.</p></div><span class="pill">02 / Capture</span></div>
  <div class="card" style="background:#f8f9fd;text-align:center;margin:12px 0">
-  <button id="record" class="record" aria-label="Start recording">●</button><h3 id="recordLabel">Ready to listen</h3><b id="timer">00:00:00</b><p class="small muted" id="recordInfo">Live speech recognition keeps listening and adds speech to the transcript as it is recognised.</p>
+  <button id="record" class="record" aria-label="Start recording">●</button><h3 id="recordLabel">Ready to listen</h3><b id="timer">00:00:00</b><p class="small muted" id="recordInfo">Starts listening the moment you press the red button and transcribes every voice in any language, with an English translation alongside.</p>
+  <div style="max-width:420px;margin:8px auto"><div style="height:8px;border-radius:6px;background:#e3e7f3;overflow:hidden"><div id="micMeterBar" style="height:100%;width:0;background:#2f56c9;transition:width .08s"></div></div></div>
+  <div class="row" style="justify-content:center;align-items:center;margin-bottom:6px"><label for="micSensitivity" style="margin:0" class="small">Mic sensitivity</label><select id="micSensitivity" style="width:auto"><option value="normal">Normal</option><option value="high" selected>High (quiet voices)</option><option value="max">Maximum (whispers / far away)</option></select></div>
+  <p id="liveHeard" class="small muted" aria-live="polite"></p>
   <div class="row" style="justify-content:center"><button id="pause" disabled>Pause</button><button id="stop" class="danger" disabled>Stop</button></div>
  </div>
  <div class="card" style="background:#f8f9fd;margin:12px 0">
@@ -173,19 +176,22 @@ body:has(#authGate:not(.hidden))::after{background:radial-gradient(ellipse at 76
 <section id="page-quick" class="card page hidden">
  <div class="row between"><div><h2 style="margin:0">AK Quick Answer</h2><p class="muted small">Private, real-time question research and spoken replies.</p></div><span class="pill">OWNER / INVITED ONLY</span></div>
  <div class="notice"><b>Live listening is active only after you press Start listening.</b> Keep this portal visible. Tell nearby participants that audio is being transcribed. Far-field pickup depends on your microphone, room noise and distance; a headset or external microphone may work better.</div>
- <div class="card" style="background:#f8f9fd;text-align:center;margin:12px 0"><div class="row" style="justify-content:center"><span id="quickMicState" class="pill">Microphone off</span><span id="quickResearchState" class="pill">Ready</span></div><h3 id="quickStatus">Ready for a question</h3><div class="row" style="justify-content:center;margin:12px 0"><button id="quickStart" class="primary">🎙 Start listening</button><button id="quickStop" class="danger" disabled>Stop listening</button></div><p class="small muted">Questions are transcribed in your browser and sent to the server for live web research. Your OpenAI API key stays on the server.</p></div>
- <label for="quickLanguage">Spoken question language</label><select id="quickLanguage"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="ar-AE">Arabic (UAE)</option><option value="hi-IN">Hindi</option><option value="ur-PK">Urdu</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="es-ES">Spanish</option><option value="zh-CN">Chinese (Mandarin)</option></select>
- <label for="quickQuestion">Recognised question (you can edit before asking)</label><textarea id="quickQuestion" placeholder="The question being asked nearby will appear here…" style="min-height:90px"></textarea>
+ <div class="card" style="background:#f8f9fd;text-align:center;margin:12px 0"><div class="row" style="justify-content:center"><span id="quickMicState" class="pill">Microphone off</span><span id="quickResearchState" class="pill">Ready</span></div><h3 id="quickStatus">Ready for a question</h3><div class="row" style="justify-content:center;margin:12px 0"><button id="quickStart" class="primary">🎙 Start listening</button><button id="quickStop" class="danger" disabled>Stop listening</button></div><p class="small muted">Short audio clips are sent securely to the server to be transcribed, translated to English and researched. Your Gemini API key stays on the server.</p></div>
+ <div style="max-width:520px;margin:0 auto 10px"><div style="height:8px;border-radius:6px;background:#e3e7f3;overflow:hidden"><div id="quickMeterBar" style="height:100%;width:0;background:#2f56c9;transition:width .08s"></div></div></div>
+ <label for="quickSensitivity">Microphone sensitivity</label><select id="quickSensitivity"><option value="normal">Normal</option><option value="high" selected>High (quiet voices)</option><option value="max">Maximum (whispers / far away)</option></select>
+ <label for="quickLanguage">Spoken question language</label><select id="quickLanguage"><option value="auto" selected>Auto-detect (English, Hindi, Arabic, French, German and more)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="ar-AE">Arabic (UAE)</option><option value="hi-IN">Hindi</option><option value="ur-PK">Urdu</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="es-ES">Spanish</option><option value="zh-CN">Chinese (Mandarin)</option></select>
+ <label for="quickQuestion">Question in English (you can edit before asking)</label><textarea id="quickQuestion" placeholder="The question being asked nearby will appear here…" style="min-height:90px"></textarea>
  <div class="row"><button id="quickAsk" class="primary">Research & answer now</button><label style="display:flex;align-items:center;gap:7px;margin:0"><input id="quickSpeak" type="checkbox" checked style="width:auto"> Speak answer aloud</label></div>
- <div class="owner-tools"><div class="row between"><h3 style="margin:0">Suggested reply</h3><button id="quickRepeat" disabled>🔊 Repeat</button></div><div id="quickAnswer" class="empty" aria-live="polite">Your concise, researched answer will appear here.</div><div id="quickSources" class="small muted"></div></div>
- <p class="small muted">Browser speech recognition availability varies. If unavailable, type or paste the question. Distant or quiet speech cannot be guaranteed.</p>
+ <div class="owner-tools"><div class="row between"><h3 style="margin:0">Suggested reply</h3><button id="quickRepeat" disabled>🔊 Repeat</button></div><div id="quickAnswer" class="empty" aria-live="polite">Your concise, researched answer will appear here.</div><div id="quickHeard" class="small muted" style="margin-top:8px"></div><div id="quickDetail" class="small" style="margin-top:8px"></div><div id="quickFollowWrap" class="hidden" style="margin-top:12px"><b>You could ask next</b><div id="quickFollow" class="small"></div></div><div id="quickSources" class="small muted"></div></div>
+ <p class="small muted">Tip: wear headphones so the answer is only heard by you. Very distant or whispered speech cannot be guaranteed; raise the sensitivity or move the microphone closer.</p>
 </section>
 <footer>AI-generated notes can be inaccurate. Confirm transcript, decisions, action owners, deadlines and contractual wording with participants before relying on or signing a document.</footer>
 </main></div></div>
+<script src="/listener.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let recorder=null,stream=null,recording=false,paused=false,seconds=0,clock=null,chunkQueue=Promise.resolve(),analysis=null,actions=[],currentId=null;
-let liveRecognition=null,liveCoachTimer=null,lastCoachTranscript='',coachRequestBusy=false;
+let liveCoachTimer=null,lastCoachTranscript='',coachRequestBusy=false;
 const languages=()=> $('languages').value.split(',').map(x=>x.trim()).filter(Boolean);
 const meeting=()=>({id:currentId||crypto.randomUUID(),title:$('title').value||'Untitled meeting',date:$('date').value, type:$('type').value,participants:$('participants').value,languages:$('languages').value,context:$('context').value,transcript:$('transcript').value,analysis,actions,updatedAt:new Date().toISOString()});
 function notify(msg){$('recordInfo').textContent=msg}
@@ -211,8 +217,8 @@ function renderLiveItems(id,items){
 }
 async function refreshLiveCoach(force=false){
  const transcript=$('transcript').value.trim();
- if(transcript.length<60||coachRequestBusy)return;
- if(!force&&transcript.length-lastCoachTranscript.length<220)return;
+ if(transcript.length<40||coachRequestBusy)return;
+ if(!force&&lastCoachTranscript&&transcript.length-lastCoachTranscript.length<120)return;
  coachRequestBusy=true;
  try{
   const d=await api('/api/live-coach',{transcript:transcript.slice(-12000),context:$('context').value,title:$('title').value});
@@ -224,58 +230,75 @@ async function refreshLiveCoach(force=false){
  }catch(e){$('liveSummary').textContent='Live suggestions temporarily unavailable: '+e.message}
  finally{coachRequestBusy=false}
 }
-function startBrowserTranscription(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SpeechRecognition)throw Error('Live speech-to-text is not supported in this browser. Please use the latest Chrome or Edge, or upload a recording for Gemini transcription.');
- liveRecognition=new SpeechRecognition();
- liveRecognition.continuous=true;liveRecognition.interimResults=true;
- const lang=languages()[0]||'en';
- liveRecognition.lang=/^[a-z]{2,3}-[A-Z]{2}$/.test(lang)?lang:({en:'en-US',ar:'ar-AE',hi:'hi-IN',fr:'fr-FR',es:'es-ES',zh:'zh-CN',ur:'ur-PK'}[lang.toLowerCase()]||'en-US');
- liveRecognition.onresult=e=>{
-  let interim='';
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   const phrase=e.results[i][0].transcript.trim();
-   if(e.results[i].isFinal&&phrase){
-    $('transcript').value+=($('transcript').value.trim()?' ':'')+phrase;
-    updateWords();autosave();
-   }else if(phrase)interim+=phrase;
-  }
-  if(interim)notify('Hearing: '+interim);
- };
- liveRecognition.onerror=e=>{
-  if(e.error==='not-allowed'||e.error==='service-not-allowed'){
-   recording=false;clearInterval(clock);clearInterval(liveCoachTimer);
-   $('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;
-   notify('Microphone permission denied. Allow microphone access in your browser and try again.');
-  }else if(e.error!=='no-speech')notify('Speech recognition issue: '+e.error);
- };
- liveRecognition.onend=()=>{
-  if(recording&&!paused){
-   setTimeout(()=>{if(recording&&!paused&&liveRecognition){try{liveRecognition.start()}catch{}}},350);
-  }
- };
- liveRecognition.start();
+let liveListener=null,listenRun=AK.orderedRunner(),lastListen=Promise.resolve();
+function micError(e){
+ const n=e&&e.name;
+ if(n==='NotAllowedError'||n==='SecurityError')return 'Microphone permission denied. Allow microphone access for this site in your browser and try again.';
+ if(n==='NotFoundError')return 'No microphone was found. Connect one and try again.';
+ if(n==='NotReadableError')return 'The microphone is busy in another app. Close it there and try again.';
+ return (e&&e.message)||'Could not start the microphone.';
 }
+function appendHeard(d){
+ const t=(d.text||'').trim(),en=(d.english||'').trim();
+ if(!t)return;
+ const foreign=d.language&&!/^english/i.test(d.language)&&en&&en.toLowerCase()!==t.toLowerCase();
+ const line=foreign?t+' (English: '+en+')':t;
+ $('transcript').value+=($('transcript').value.trim()?'\n':'')+line;
+ $('transcript').scrollTop=$('transcript').scrollHeight;
+ $('liveHeard').textContent='Heard'+(d.language?' ('+d.language+')':'')+': '+(foreign?en:t);
+ updateWords();autosave();refreshLiveCoach();
+}
+function sendChunk(seg){
+ const fd=new FormData();
+ fd.append('audio',seg.blob,'clip.wav');
+ fd.append('language',languages().join(', ')||'auto');
+ fd.append('previous',$('transcript').value.slice(-300));
+ fd.append('context',$('context').value);
+ $('liveHeard').textContent='Hearing…';
+ lastListen=listenRun(
+  ()=>fetch('/api/listen-chunk',{method:'POST',body:fd}).then(async r=>{const raw=await r.text();let d={};try{d=raw?JSON.parse(raw):{}}catch{throw Error('Server returned an unreadable response (HTTP '+r.status+').')}if(!r.ok)throw Error(d.error||('Request failed (HTTP '+r.status+').'));return d}),
+  (d,err)=>{
+   if(err){$('liveHeard').textContent='Could not transcribe a clip: '+err.message;return}
+   if(d&&d.speech_detected)appendHeard(d);else $('liveHeard').textContent='Listening…';
+  });
+}
+$('micSensitivity').onchange=()=>{try{localStorage.setItem('iassistMicSens',$('micSensitivity').value)}catch{}liveListener&&liveListener.setSensitivity($('micSensitivity').value)};
+try{const v=localStorage.getItem('iassistMicSens');if(v)$('micSensitivity').value=v}catch{}
 $('record').onclick=async()=>{
+ if(recording)return;
+ $('record').disabled=true;$('recordLabel').textContent='Starting microphone…';
  try{
-  startBrowserTranscription();
+  listenRun=AK.orderedRunner();lastListen=Promise.resolve();
+  liveListener=new AK.LiveListener({
+   sensitivity:$('micSensitivity').value,silenceMs:650,maxSegmentSec:6,
+   onSegment:sendChunk,
+   onLevel:l=>{$('micMeterBar').style.width=Math.round(l*100)+'%'},
+   onEnded:()=>{notify('The microphone was disconnected. Capture stopped.');if(recording)$('stop').click()}
+  });
+  await liveListener.start();
   recording=true;paused=false;seconds=0;clock=setInterval(tick,1000);
-  $('record').classList.add('live');$('record').disabled=true;
+  $('record').classList.add('live');
   $('pause').disabled=false;$('stop').disabled=false;
   $('recordLabel').textContent='Listening…';
-  notify('Live transcription is running in your browser. Gemini suggestions refresh as the discussion develops.');
-  liveCoachTimer=setInterval(()=>refreshLiveCoach(),25000);
- }catch(e){recording=false;notify(e.message)}
+  notify('Listening now. Every voice is transcribed (with English translation) within a couple of seconds, and suggestions refresh as the discussion develops.');
+  liveCoachTimer=setInterval(()=>refreshLiveCoach(),10000);
+ }catch(e){
+  recording=false;liveListener&&liveListener.stop();liveListener=null;
+  $('record').disabled=false;$('recordLabel').textContent='Ready to listen';notify(micError(e));
+ }
 };
 $('pause').onclick=()=>{
- if(!liveRecognition)return;
- if(!paused){paused=true;try{liveRecognition.stop()}catch{}clearInterval(clock);$('pause').textContent='Resume';$('recordLabel').textContent='Paused'}
- else{paused=false;try{liveRecognition.start()}catch{}clock=setInterval(tick,1000);$('pause').textContent='Pause';$('recordLabel').textContent='Listening…'}
+ if(!liveListener)return;
+ if(!paused){paused=true;liveListener.pause();clearInterval(clock);$('pause').textContent='Resume';$('recordLabel').textContent='Paused';$('micMeterBar').style.width='0'}
+ else{paused=false;liveListener.resume();clock=setInterval(tick,1000);$('pause').textContent='Pause';$('recordLabel').textContent='Listening…'}
 };
 $('stop').onclick=async()=>{
+ if(!recording&&!liveListener)return;
  recording=false;paused=false;clearInterval(clock);clearInterval(liveCoachTimer);
- try{liveRecognition?.stop()}catch{}
- liveRecognition=null;
+ try{liveListener&&liveListener.stop()}catch{}
+ liveListener=null;$('micMeterBar').style.width='0';
+ $('recordLabel').textContent='Finishing last words…';
+ try{await lastListen}catch{}
  await refreshLiveCoach(true);
  $('record').disabled=false;$('pause').disabled=true;$('stop').disabled=true;
  $('record').classList.remove('live');$('recordLabel').textContent='Capture stopped';$('pause').textContent='Pause';
@@ -352,87 +375,123 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- let recognition=null, listening=false, shouldListen=false, speechPaused=false, lastAnswer='', pendingSpeech='', flushTimer=null, lastSubmitted='', requestInFlight=false;
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const NAMES={en:'English',ar:'Arabic',hi:'Hindi',ur:'Urdu',fr:'French',de:'German',es:'Spanish',zh:'Chinese'};
+ let listener=null,shouldListen=false,lastAnswer='',seq=0,buffer=[];
+ const player=new AK.AkPlayer(),run=AK.orderedRunner();
  function setState(t){$('quickStatus').textContent=t}
- // This script runs in its own closure; define its own response parser.
+ function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function safeUrl(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch{return '#'}}
  async function readApiResponse(response){
-  const raw=await response.text();
-  let data;
+  const raw=await response.text();let data;
   try{data=raw?JSON.parse(raw):{}}catch{
-   const detail=raw.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim().slice(0,240);
+   const detail=raw.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
    throw Error(detail||('Server returned an unreadable response (HTTP '+response.status+').'));
   }
   if(!response.ok)throw Error(data.error||data.message||('Request failed (HTTP '+response.status+').'));
   return data;
  }
- function stopListening(){shouldListen=false;listening=false;clearTimeout(flushTimer);try{recognition&&recognition.stop()}catch{};$('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';if($('quickStatus').textContent==='Listening for a question…')setState('Listening stopped')}
- function isLikelyQuestion(text){
-  const t=text.trim().toLowerCase().replace(/[.!]+$/,'');
-  if(t.length<12)return false;
-  return /\?$/.test(t) || /^(who|what|when|where|why|how|which|whose|whom|can|could|would|will|is|are|am|do|does|did|has|have|had|should|may|might|shall)\b/.test(t) ||
-    /\b(can you explain|could you explain|tell me whether|do you know|is it true|what do you think|any idea whether)\b/.test(t);
+ function langHint(){const v=$('quickLanguage').value;return v==='auto'?'auto':(NAMES[v.slice(0,2)]||v)}
+ function micError(e){
+  const n=e&&e.name;
+  if(n==='NotAllowedError'||n==='SecurityError')return 'Microphone permission denied. Allow microphone access for this site and try again.';
+  if(n==='NotFoundError')return 'No microphone was found.';
+  if(n==='NotReadableError')return 'The microphone is busy in another app.';
+  return (e&&e.message)||'Could not start the microphone.';
  }
- async function askQuestion(question,automatic=false){
-  question=String(question||'').trim().replace(/\s+/g,' ');
-  if(question.length<3||requestInFlight)return;
-  const normalized=question.toLowerCase().replace(/[^a-z0-9\s]/g,'').trim();
-  if(automatic&&normalized===lastSubmitted)return;
-  if(automatic&&!isLikelyQuestion(question)){setState('Listening — waiting for a complete question…');return}
-  lastSubmitted=normalized;requestInFlight=true;$('quickQuestion').value=question;$('quickAsk').disabled=true;$('quickResearchState').textContent='Researching…';setState('Researching the question…');$('quickAnswer').textContent='Searching current sources and preparing a concise reply…';$('quickSources').innerHTML='';
+ function stopListening(){
+  shouldListen=false;buffer=[];
+  try{listener&&listener.stop()}catch{}
+  listener=null;$('quickMeterBar').style.width='0';
+  $('quickStart').disabled=false;$('quickStop').disabled=true;$('quickMicState').textContent='Microphone off';
+  setState('Listening stopped');
+ }
+ async function speakAnswer(text,my){
+  if(!text)return;
+  if(listener)listener.setMuted(true);   // never let the app hear its own voice
+  setState('Speaking the answer…');
   try{
-   const r=await fetch('/api/quick-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
+   const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+   if(my!==seq)return;
+   if(!r.ok)throw Error('voice unavailable');
+   const buf=await r.arrayBuffer();
+   if(my!==seq)return;
+   await player.playWav(buf);
+  }catch(e){
+   if(my===seq)await AK.speakFallback(text,'en');
+  }finally{
+   if(my===seq){if(listener)listener.setMuted(false);if(shouldListen)setState('Listening for a question…');else setState('Answer ready')}
+  }
+ }
+ async function askQuestion(question,original,language){
+  question=String(question||'').trim().replace(/\s+/g,' ');
+  if(question.length<3)return;
+  const my=++seq;
+  player.stop();try{speechSynthesis.cancel()}catch{}
+  if(listener)listener.setMuted(false);
+  $('quickQuestion').value=question;$('quickAsk').disabled=true;
+  $('quickResearchState').textContent='Researching…';setState('Researching the question…');
+  $('quickAnswer').textContent='Preparing your reply…';$('quickDetail').textContent='';$('quickSources').innerHTML='';$('quickFollowWrap').classList.add('hidden');
+  try{
+   const r=await fetch('/api/quick-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,original:original||'',language:language||''})});
    const d=await readApiResponse(r);
-   lastAnswer=d.answer;$('quickAnswer').textContent=d.answer;$('quickRepeat').disabled=false;$('quickResearchState').textContent='Answer ready';setState('Answer ready — check the wording before replying');
+   if(my!==seq)return;   // a newer question has taken over
+   lastAnswer=d.answer;$('quickAnswer').textContent=d.answer;$('quickRepeat').disabled=false;
+   $('quickDetail').textContent=d.detail?('Also useful: '+d.detail):'';
+   $('quickFollow').innerHTML=(d.follow_ups||[]).length?'<ul>'+d.follow_ups.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')+'</ul>':'';
+   $('quickFollowWrap').classList.toggle('hidden',!(d.follow_ups||[]).length);
+   $('quickResearchState').textContent='Answer ready';setState('Answer ready — check the wording before replying');
    $('quickSources').innerHTML=d.citations?.length?'<p><b>Sources</b></p>'+d.citations.map(c=>'<p><a href="'+safeUrl(c.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(c.title)+'</a></p>').join(''):'<p>No source links were returned. Verify important facts independently.</p>';
-   if($('quickSpeak').checked)speak(d.answer);
-  }catch(e){$('quickAnswer').textContent=e.message;$('quickResearchState').textContent='Error';setState('Could not prepare an answer: '+e.message)}
-  finally{requestInFlight=false;$('quickAsk').disabled=false}
+   if($('quickSpeak').checked)speakAnswer(d.answer,my);
+  }catch(e){
+   if(my===seq){$('quickAnswer').textContent=e.message;$('quickResearchState').textContent='Error';setState('Could not prepare an answer: '+e.message)}
+  }finally{if(my===seq)$('quickAsk').disabled=false}
  }
- function speak(t){
-  if(!('speechSynthesis'in window))return;
-  speechSynthesis.cancel();
-  // Pause recognition during read-back to reduce the microphone hearing its own speaker output.
-  const resumeAfterSpeech=shouldListen;
-  if(resumeAfterSpeech&&recognition){speechPaused=true;listening=false;try{recognition.stop()}catch{}}
-  const u=new SpeechSynthesisUtterance(t);u.rate=1.06;
-  u.onend=()=>{speechPaused=false;if(resumeAfterSpeech&&shouldListen&&recognition){try{recognition.start()}catch{}}};
-  speechSynthesis.speak(u);
+ function handleHeard(d){
+  if(!d||!d.speech_detected){if(shouldListen&&!$('quickAsk').disabled)setState('Listening for a question…');return}
+  const now=Date.now();
+  buffer=buffer.filter(b=>now-b.t<4500);
+  buffer.push({t:now,text:d.text,english:d.english||d.text,language:d.language});
+  $('quickHeard').textContent='Heard'+(d.language?' ('+d.language+')':'')+': '+d.text;
+  if(d.is_question){
+   const parts=buffer;buffer=[];
+   askQuestion(parts.map(p=>p.english).join(' '),parts.map(p=>p.text).join(' '),d.language);
+  }else{
+   $('quickQuestion').value=buffer.map(b=>b.english).join(' ');
+   setState('Listening — waiting for a complete question…');
+  }
  }
- function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
- function safeUrl(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch{return '#'}}
- function flushSpeech(){
-  clearTimeout(flushTimer);
-  const phrase=pendingSpeech.trim();pendingSpeech='';
-  if(!phrase)return;
-  $('quickQuestion').value=phrase;
-  if(isLikelyQuestion(phrase))askQuestion(phrase,true);
-  else setState('Listening — speech captured; waiting for a complete question…');
+ function onSegment(seg){
+  const fd=new FormData();
+  fd.append('audio',seg.blob,'clip.wav');fd.append('language',langHint());
+  setState('Hearing…');
+  run(()=>fetch('/api/quick-listen',{method:'POST',body:fd}).then(readApiResponse),
+   (d,err)=>{if(err){setState('Could not hear that clip: '+err.message);return}handleHeard(d)});
  }
- function startRecognition(){
-  if(!SpeechRecognition){setState('Speech recognition is unavailable in this browser. Type the question below instead.');return}
-  recognition=new SpeechRecognition();recognition.continuous=true;recognition.interimResults=true;recognition.lang=$('quickLanguage').value;
-  recognition.onstart=()=>{listening=true;$('quickStart').disabled=true;$('quickStop').disabled=false;$('quickMicState').textContent='● Microphone live';setState('Listening for a question…')};
-  recognition.onresult=e=>{
-   let interim='';
-   for(let i=e.resultIndex;i<e.results.length;i++){
-    const t=e.results[i][0].transcript.trim();
-    if(e.results[i].isFinal&&t){pendingSpeech+=(pendingSpeech?' ':'')+t;clearTimeout(flushTimer);flushTimer=setTimeout(flushSpeech,1100)}
-    else if(t)interim+=t;
-   }
-   if(interim)$('quickQuestion').placeholder='Hearing: '+interim;
-   if(pendingSpeech)$('quickQuestion').value=pendingSpeech+(interim?' '+interim:'');
-  };
-  recognition.onerror=e=>{setState('Microphone/speech error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed')stopListening()};
-  recognition.onend=()=>{listening=false;if(shouldListen&&!speechPaused){setTimeout(()=>{if(shouldListen&&!speechPaused){try{recognition.start()}catch{setState('Listening paused. Press Start listening to resume.');shouldListen=false;stopListening()}}},350)}else if(!shouldListen)$('quickMicState').textContent='Microphone off'};
-  recognition.start();
- }
- $('quickStart').onclick=()=>{if(shouldListen)return;shouldListen=true;pendingSpeech='';lastSubmitted='';try{startRecognition()}catch(e){shouldListen=false;setState('Could not start microphone: '+e.message)}};
+ $('quickStart').onclick=async()=>{
+  if(shouldListen)return;
+  player.unlock();                 // the tap lets the phone play the spoken answer later
+  shouldListen=true;buffer=[];$('quickStart').disabled=true;setState('Starting microphone…');
+  try{
+   listener=new AK.LiveListener({
+    sensitivity:$('quickSensitivity').value,silenceMs:600,maxSegmentSec:8,
+    onSegment,
+    onLevel:l=>{$('quickMeterBar').style.width=Math.round(l*100)+'%'},
+    onEnded:()=>{setState('The microphone was disconnected.');stopListening()}
+   });
+   await listener.start();
+   $('quickStop').disabled=false;$('quickMicState').textContent='● Microphone live';setState('Listening for a question…');
+  }catch(e){
+   shouldListen=false;try{listener&&listener.stop()}catch{}listener=null;
+   $('quickStart').disabled=false;setState(micError(e));
+  }
+ };
  $('quickStop').onclick=stopListening;
- $('quickAsk').onclick=()=>askQuestion($('quickQuestion').value,false);
- $('quickRepeat').onclick=()=>lastAnswer&&speak(lastAnswer);
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&shouldListen)stopListening()});
- window.addEventListener('beforeunload',()=>{shouldListen=false;if(listening)stopListening()});
+ $('quickSensitivity').onchange=()=>{try{localStorage.setItem('iassistQuickSens',$('quickSensitivity').value)}catch{}listener&&listener.setSensitivity($('quickSensitivity').value)};
+ try{const v=localStorage.getItem('iassistQuickSens');if(v)$('quickSensitivity').value=v}catch{}
+ $('quickAsk').onclick=()=>{player.unlock();askQuestion($('quickQuestion').value,'','English')};
+ $('quickRepeat').onclick=()=>{player.unlock();if(lastAnswer)speakAnswer(lastAnswer,++seq)};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&listener)listener.wakeUp()});
+ window.addEventListener('beforeunload',()=>{try{listener&&listener.stop()}catch{}});
 })();
 </script>
 </body></html>
