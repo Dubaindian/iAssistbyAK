@@ -191,7 +191,7 @@ body:has(#authGate:not(.hidden))::after{background:radial-gradient(ellipse at 76
 <script>
 const $=id=>document.getElementById(id);
 let recorder=null,stream=null,recording=false,paused=false,seconds=0,clock=null,chunkQueue=Promise.resolve(),analysis=null,actions=[],currentId=null;
-let liveCoachTimer=null,lastCoachTranscript='',coachRequestBusy=false;
+let liveCoachTimer=null,lastCoachTranscript='',coachRequestBusy=false,lastCoachAt=0,coachRefreshPending=false;
 const languages=()=> $('languages').value.split(',').map(x=>x.trim()).filter(Boolean);
 const meeting=()=>({id:currentId||crypto.randomUUID(),title:$('title').value||'Untitled meeting',date:$('date').value, type:$('type').value,participants:$('participants').value,languages:$('languages').value,context:$('context').value,transcript:$('transcript').value,analysis,actions,updatedAt:new Date().toISOString()});
 function notify(msg){$('recordInfo').textContent=msg}
@@ -217,9 +217,11 @@ function renderLiveItems(id,items){
 }
 async function refreshLiveCoach(force=false){
  const transcript=$('transcript').value.trim();
- if(transcript.length<60||coachRequestBusy)return;
- if(!force&&lastCoachTranscript&&transcript.length-lastCoachTranscript.length<120)return;
- coachRequestBusy=true;
+ if(transcript.length<45)return;
+ if(coachRequestBusy){coachRefreshPending=true;return}
+ if(!force&&lastCoachTranscript&&transcript.length-lastCoachTranscript.length<45)return;
+ if(!force&&Date.now()-lastCoachAt<5000)return;
+ coachRequestBusy=true;coachRefreshPending=false;lastCoachAt=Date.now();
  try{
   const d=await api('/api/live-coach',{transcript:transcript.slice(-12000),context:$('context').value,title:$('title').value});
   lastCoachTranscript=transcript;
@@ -228,7 +230,10 @@ async function refreshLiveCoach(force=false){
   renderLiveItems('liveQuestions',d.questions);
   renderLiveItems('liveActions',d.possible_actions);
  }catch(e){$('liveSummary').textContent='Live suggestions temporarily unavailable: '+e.message}
- finally{coachRequestBusy=false}
+ finally{
+  coachRequestBusy=false;
+  if(coachRefreshPending&&recording){coachRefreshPending=false;setTimeout(()=>refreshLiveCoach(),350)}
+ }
 }
 let liveListener=null,listenRun=AK.orderedRunner(),lastListen=Promise.resolve();
 function micError(e){
@@ -270,7 +275,7 @@ $('record').onclick=async()=>{
  try{
   listenRun=AK.orderedRunner();lastListen=Promise.resolve();
   liveListener=new AK.LiveListener({
-   sensitivity:$('micSensitivity').value,silenceMs:650,maxSegmentSec:6,
+   sensitivity:$('micSensitivity').value,silenceMs:420,maxSegmentSec:4.5,
    onSegment:sendChunk,
    onLevel:l=>{$('micMeterBar').style.width=Math.round(l*100)+'%'},
    onEnded:()=>{notify('The microphone was disconnected. Capture stopped.');if(recording)$('stop').click()}
@@ -281,7 +286,7 @@ $('record').onclick=async()=>{
   $('pause').disabled=false;$('stop').disabled=false;
   $('recordLabel').textContent='Listening…';
   notify('Listening now. Every voice is transcribed (with English translation) within a couple of seconds, and suggestions refresh as the discussion develops.');
-  liveCoachTimer=setInterval(()=>refreshLiveCoach(),10000);
+  liveCoachTimer=setInterval(()=>refreshLiveCoach(),5000);
  }catch(e){
   recording=false;liveListener&&liveListener.stop();liveListener=null;
   $('record').disabled=false;$('recordLabel').textContent='Ready to listen';notify(micError(e));
@@ -473,7 +478,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
   shouldListen=true;buffer=[];$('quickStart').disabled=true;setState('Starting microphone…');
   try{
    listener=new AK.LiveListener({
-    sensitivity:$('quickSensitivity').value,silenceMs:600,maxSegmentSec:8,
+    sensitivity:$('quickSensitivity').value,silenceMs:420,maxSegmentSec:4.5,
     onSegment,
     onLevel:l=>{$('quickMeterBar').style.width=Math.round(l*100)+'%'},
     onEnded:()=>{setState('The microphone was disconnected.');stopListening()}
