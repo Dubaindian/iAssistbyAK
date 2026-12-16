@@ -217,7 +217,7 @@ function renderLiveItems(id,items){
 }
 async function refreshLiveCoach(force=false){
  const transcript=$('transcript').value.trim();
- if(transcript.length<40||coachRequestBusy)return;
+ if(transcript.length<60||coachRequestBusy)return;
  if(!force&&lastCoachTranscript&&transcript.length-lastCoachTranscript.length<120)return;
  coachRequestBusy=true;
  try{
