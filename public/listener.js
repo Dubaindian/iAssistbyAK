@@ -77,8 +77,8 @@
       opts = opts || {};
       this.rate = opts.sampleRate || 48000;
       this.level = LEVELS[opts.sensitivity] || LEVELS.high;
-      this.silenceSec = (opts.silenceMs || 650) / 1000;
-      this.maxSec = opts.maxSegmentSec || 7;
+      this.silenceSec = (opts.silenceMs ?? 420) / 1000;
+      this.maxSec = opts.maxSegmentSec ?? 4.5;
       this.minVoicedFrames = 3;
       this.onSegment = opts.onSegment || function () {};
       this.onLevel = opts.onLevel || function () {};
