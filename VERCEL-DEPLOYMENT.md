@@ -1,41 +1,49 @@
-# Vercel deployment — Node runtime and database requirements
+# Vercel deployment — Turso-backed Express runtime
 
-## Fix for `better-sqlite3` / Node 26 build failure
+This project uses Vercel's native Express detection for the root `server.js` entry point, which exports the Express app. Vercel serves files under `public/` from its CDN; the Express app handles API routes.
 
-The previous package allowed any Node version `>=20`. Vercel therefore selected Node
-26.15.0. The installed `better-sqlite3` version may not have a prebuilt binary for
-that runtime, which triggers a native `node-gyp` compilation and fails in the build.
+## Required Vercel settings
 
-This release pins the project to **Node.js 22.x**, a supported LTS runtime with
-better availability of compatible `better-sqlite3` prebuilt binaries.
+- Root Directory: repository root.
+- Framework Preset: Other.
+- Node.js version: 22.x (also declared in `.nvmrc` and `package.json`).
+- Build command: leave empty unless Vercel requires a command.
+- Output Directory: leave empty.
+- Install command: `npm install` (or `npm ci` when the committed lockfile is present).
+- Vercel detects the root `server.js` Express app; do not add a catch-all rewrite to an extra API wrapper.
 
-Before redeploying:
-1. In Vercel, open **Project → Settings → General → Node.js Version** and select
-   **22.x** (if the setting is available).
-2. Redeploy with **Clear Build Cache** enabled.
-3. Confirm the build log reports Node 22.x, not Node 26.x.
+## Required Production environment variables
 
-The repository also includes `.nvmrc` set to `22` and `package.json` now declares
-`"engines": { "node": "22.x" }`.
+Set these in Vercel → Project → Settings → Environment Variables, selecting **Production** (and Preview/Development if desired):
 
-## Important: database persistence is a separate production blocker
+- `TURSO_DATABASE_URL`: the libSQL database URL, for example `libsql://your-db-name.turso.io`.
+- `TURSO_AUTH_TOKEN`: the database authentication token.
+- `SESSION_SECRET`: a unique random string with at least 32 characters.
+- `OWNER_PASSWORD`: a unique initial owner password with at least 12 characters. It is used only if the owner account does not already exist in the database.
+- `OPENAI_API_KEY`: server-side API key for AI features. Never add it to frontend code or commit it to GitHub.
 
-This app currently uses `better-sqlite3` and writes its database to a local file.
-Vercel Functions have an ephemeral/read-only deployment filesystem for application
-data; a SQLite file inside the deployment is not a durable shared database.
-Pinning Node 22 addresses the native-module build issue only. It does **not** make
-SQLite safe for a live multi-user Vercel deployment.
+Optional:
+- `OWNER_EMAIL`, `OWNER_NAME`
+- `OPENAI_ANALYSIS_MODEL`, `OPENAI_QUICK_MODEL` (defaults to `gpt-6.3-astra`)
+- SMTP settings: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
+- `APP_BASE_URL` (set to the public HTTPS app URL)
 
-Before public production use:
-1. Provision managed PostgreSQL (for example, Neon or Supabase).
-2. Migrate `users`, `approval_tokens`, `quick_portal_access`, and
-   `temporary_access_codes` to PostgreSQL.
-3. Replace `better-sqlite3` operations with a PostgreSQL client and parameterized SQL.
-4. Configure a durable PostgreSQL-backed session store.
-5. Add `DATABASE_URL`, `SESSION_SECRET`, `OWNER_PASSWORD`, `OPENAI_API_KEY`, and
-   SMTP settings as Vercel environment variables.
-6. Test owner bootstrap, registration approvals, code redemption, expiry,
-   revocation, rate limits, and cross-instance sessions before public launch.
+After adding or changing variables, trigger a new Production deployment. Existing owner passwords are not overwritten when the owner already exists in Turso.
 
-Do not treat a successful build as proof that authentication and stored data will
-persist correctly in production.
+## Verify after deployment
+
+1. Open `https://YOUR-DOMAIN/api/health`. It should return JSON with `server: "online"` and `database: "connected"`. `aiConfigured` reports whether the API key is present; it does not prove the key has credits or that the provider will accept a request.
+2. Sign in with the existing owner account.
+3. Test session persistence by refreshing and opening a second page.
+4. Test one short transcription and one Quick Answer request.
+5. Check Vercel → Deployments → latest deployment → Functions/Runtime Logs if any route fails.
+
+## Important notes
+
+- The health endpoint reports the web server separately from database and AI configuration. A missing key or exhausted provider quota must not be presented as the web server being offline.
+- The app stores account records and sessions in Turso. Meeting history remains in browser local storage and does not automatically sync across devices.
+- The current meeting capture sends six-second audio segments to the transcription endpoint. It is incremental chunk transcription, not a continuous Realtime/WebSocket session. Network/provider failures are retried up to three times per segment.
+- Browser speech recognition in AK Quick Answer varies by browser, operating system, microphone and network. It can automatically submit clearly detected questions; it cannot guarantee recognition of whispers or distant speech. Keep the page visible and obtain participant consent.
+- Browser speech synthesis uses the browser/operating system's selected audio output. The web app cannot reliably force all browsers to a specific headset without device support.
+- API usage, including transcription, model inference and web search, is billed separately by the AI provider. A code change cannot replenish exhausted credits.
+- The previous SQLite database cannot be imported unless its original file is recovered and exported separately.
