@@ -1,7 +1,8 @@
-const CACHE = "iassist-by-ak-v4";
+const CACHE = "iassist-by-ak-v5";
 const CORE = [
   "/",
   "/manifest.webmanifest",
+  "/listener.js",
   "/iassist-login-hero.png?v=20261215",
   "/iassist-logo.svg?v=20261215"
 ];
